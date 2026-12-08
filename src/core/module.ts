@@ -147,11 +147,6 @@ export interface ContentType<T extends PlaylistItem = PlaylistItem> {
   Editor?: ComponentType<EditorProps<T>>;
   /** Buttons next to the item's title in the centre (e.g. "Edit"). */
   ItemActions?: ComponentType<ItemActionsProps<T>>;
-  /**
-   * Lines for the right-click menu of one slide (cue) in the centre. The core
-   * puts "Show" first; return what else fits, e.g. "Edit this slide".
-   */
-  cueMenu?(item: ItemDraft<T>, cue: number, env: { ctx: ModuleContext; actions: ModuleActions; inPlaylist: boolean }): (MenuItem | null)[];
   /** A browsable library (e.g. songs), as a tab in the sidebar or the bottom bar. */
   library?: {
     label: string;

@@ -12,7 +12,8 @@ import type { ModuleActions, ModuleContext } from '../../core/module';
 import { api, mediaUrl, uid } from '../../api';
 import { SlideCanvas, ScaledSlide, useSize } from '../../components/SlideView';
 import { FONT_CATALOG } from '../../lib/layout';
-import { boxText, cloneSlide, defaultRun, mediaOf, newSlide, newTextBox, slideLayout } from './deck';
+import { boxText, defaultRun, mediaOf, newSlide, newTextBox, slideLayout } from './deck';
+import { deletePresentation } from './actions';
 
 interface Props {
   file: string | null;
@@ -20,7 +21,6 @@ interface Props {
   ctx: ModuleContext;
   actions: ModuleActions;
   onSaved?(file: string): void;
-  initialSlide?: number;
 }
 
 /** Which lines of the selected box the style controls change. */
@@ -41,14 +41,18 @@ function withIds(deck: Deck): Deck {
   };
 }
 
+function cloneSlide(s: DeckSlide): DeckSlide {
+  const c = structuredClone(s);
+  return { ...c, id: uid(), boxes: c.boxes.map((b) => ({ ...b, id: uid() })) };
+}
 
-export function SlideEditor({ file: initialFile, initial, ctx, actions, onSaved, initialSlide = 0 }: Props) {
+export function SlideEditor({ file: initialFile, initial, ctx, actions, onSaved }: Props) {
   const [file, setFile] = useState(initialFile);
   const [deck, setDeck] = useState<Deck>(() => withIds(initial));
   // "changed" means changed since opening (or the last save); an untouched new
   // presentation closes without asking, and nothing is saved
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(deck));
-  const [slideIndex, setSlideIndex] = useState(() => Math.max(0, Math.min(initialSlide, initial.slides.length - 1)));
+  const [slideIndex, setSlideIndex] = useState(0);
   const [boxId, setBoxId] = useState<string | null>(null);
   const [target, setTarget] = useState<Target>('all');
   const [copied, setCopied] = useState<CopiedStyle | null>(null);
@@ -240,6 +244,10 @@ export function SlideEditor({ file: initialFile, initial, ctx, actions, onSaved,
 
   const close = () => (dirty ? setConfirm('discard') : actions.closeModal());
 
+  const removePresentation = async () => {
+    setConfirm(null);
+    if (file && (await deletePresentation(file, deck.title, actions))) actions.closeModal();
+  };
 
   // ------------------------------------------------------------------ keys
   useEffect(() => {
@@ -315,6 +323,11 @@ export function SlideEditor({ file: initialFile, initial, ctx, actions, onSaved,
             </>
           ) : (
             <>
+              {file && (
+                <button className="danger-outline" onClick={() => void removePresentation()}>
+                  Delete
+                </button>
+              )}
               <button onClick={close}>Close</button>
             </>
           )}

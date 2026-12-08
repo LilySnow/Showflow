@@ -18,7 +18,6 @@ interface Props {
   activePlaylistName: string | null;
   canAddToPlaylist: boolean;
   onShow(index: number): void;
-  onCueMenu(e: { clientX: number; clientY: number }, index: number): void;
   onAddToPlaylist(): void;
 }
 
@@ -97,11 +96,6 @@ export function CueGrid(p: Props) {
                 className={`tile ${isLive ? (p.textVisible ? 'live' : 'live cleared') : ''} ${p.liveIndex !== null && p.liveIndex + 1 === i ? 'next' : ''}`}
                 style={color ? { ['--group' as string]: color } : undefined}
                 onClick={() => p.onShow(i)}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  p.onCueMenu(e, i);
-                }}
-                title="Click to show, right-click for more"
               >
                 <div className="thumb cue-thumb">
                   {cue.background &&

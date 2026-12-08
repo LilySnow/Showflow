@@ -26,8 +26,7 @@ lyrics exactly as you type them.
   song opens an editable copy (the song file is never changed); a `.txt`
   song's words editor has **Change the look…** for the same.
 - **Right-click** songs, presentations, pictures and playlist items for Show,
-  Edit, Add to playlist and Delete (always asks first; files go to the Trash),
-  and any slide for Show, Edit this slide, Duplicate or Delete slide.
+  Edit, Add to playlist and Delete (always asks first; files go to the Trash).
 - **Song library**: a folder you choose, for example on Google Drive so the
   whole team can prepare songs and playlists. Search titles and lyrics.
   Works offline.

@@ -15,13 +15,15 @@ interface Props {
   config: LyricsConfig;
   onCancel(): void;
   onSave(file: string | null, text: string): void;
+  onDelete?: () => void;
   /** Open the song in the slide editor (fonts, sizes, positions). */
   onEditLook?: () => void;
 }
 
-export function SongEditor({ state, config, onCancel, onSave, onEditLook }: Props) {
+export function SongEditor({ state, config, onCancel, onSave, onDelete, onEditLook }: Props) {
   const [text, setText] = useState(state.text);
   const [debounced, setDebounced] = useState(state.text);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [help, setHelp] = useState(false);
 
   useEffect(() => {
@@ -64,6 +66,20 @@ export function SongEditor({ state, config, onCancel, onSave, onEditLook }: Prop
             </button>
           )}
           <div className="spacer" />
+          {onDelete &&
+            (confirmDelete ? (
+              <>
+                <span className="muted small">Move this song to the Trash?</span>
+                <button className="danger" onClick={onDelete}>
+                  Yes, delete
+                </button>
+                <button onClick={() => setConfirmDelete(false)}>No</button>
+              </>
+            ) : (
+              <button className="danger-outline" onClick={() => setConfirmDelete(true)}>
+                Delete
+              </button>
+            ))}
           <button onClick={onCancel}>{dirty ? 'Discard changes' : 'Close'}</button>
           <button className="primary" onClick={() => onSave(state.file, text)} title="Save (⌘S / Ctrl+S)">
             Save
