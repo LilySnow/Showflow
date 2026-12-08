@@ -31,20 +31,43 @@ const SKIP_DESTINATIONS = new Set([
   'themedata', 'colorschememapping', 'latentstyles', 'datastore', 'filetbl', 'expandedcolortbl',
 ]);
 
-const CP1252_EXTRA: Record<number, number> = {
-  0x80: 0x20ac, 0x82: 0x201a, 0x83: 0x0192, 0x84: 0x201e, 0x85: 0x2026, 0x86: 0x2020, 0x87: 0x2021,
-  0x88: 0x02c6, 0x89: 0x2030, 0x8a: 0x0160, 0x8b: 0x2039, 0x8c: 0x0152, 0x8e: 0x017d, 0x91: 0x2018,
-  0x92: 0x2019, 0x93: 0x201c, 0x94: 0x201d, 0x95: 0x2022, 0x96: 0x2013, 0x97: 0x2014, 0x98: 0x02dc,
-  0x99: 0x2122, 0x9a: 0x0161, 0x9b: 0x203a, 0x9c: 0x0153, 0x9e: 0x017e, 0x9f: 0x0178,
+// Text written as \'hh bytes is in a code page: the font's character set
+// (\fcharset), or else the document's (\ansicpg). ProPresenter on a Chinese
+// Mac writes Chinese this way, as GBK (code page 936).
+const CHARSET_CODEPAGE: Record<number, number> = {
+  0: 1252, 2: 1252, 77: 10000, 128: 932, 129: 949, 134: 936, 136: 950, 161: 1253, 162: 1254,
+  163: 1258, 177: 1255, 178: 1256, 186: 1257, 204: 1251, 222: 874, 238: 1250,
 };
-const cp1252 = (b: number) => String.fromCharCode(CP1252_EXTRA[b] ?? b);
+const CODEPAGE_ENCODING: Record<number, string> = {
+  437: 'ibm866', 874: 'windows-874', 932: 'shift_jis', 936: 'gbk', 949: 'euc-kr', 950: 'big5',
+  1250: 'windows-1250', 1251: 'windows-1251', 1252: 'windows-1252', 1253: 'windows-1253',
+  1254: 'windows-1254', 1255: 'windows-1255', 1256: 'windows-1256', 1257: 'windows-1257',
+  1258: 'windows-1258', 10000: 'macintosh', 10008: 'gb18030', 65001: 'utf-8',
+};
+const decoders = new Map<number, { decode(input: Uint8Array): string }>();
+function decodeBytes(bytes: number[], codepage: number): string {
+  let d = decoders.get(codepage);
+  if (!d) {
+    try {
+      d = new TextDecoder(CODEPAGE_ENCODING[codepage] ?? 'windows-1252');
+    } catch {
+      d = new TextDecoder('windows-1252'); // a code page this system can't decode
+    }
+    decoders.set(codepage, d);
+  }
+  return d.decode(new Uint8Array(bytes));
+}
 
 /** Read RTF into paragraphs of styled runs. `defaults` fills in what the RTF leaves out. */
 export function parseRtf(rtf: string, defaults: RtfDefaults): RichParagraph[] {
   const fonts = new Map<number, string>();
+  const fontCodepage = new Map<number, number>();
+  let docCodepage = 1252;
+  let bytes: number[] = []; // \'hh bytes waiting to be decoded together
+  let bytesCodepage = 1252;
   const colors: (RGB | null)[] = [];
   let colorEntry: { r: number; g: number; b: number; set: boolean } = { r: 0, g: 0, b: 0, set: false };
-  let fontEntry = { index: 0, name: '' };
+  let fontEntry = { index: 0, name: '', codepage: -1 };
 
   const paragraphs: RichParagraph[] = [];
   let align: RichParagraph['align'] = defaults.align;
@@ -59,6 +82,7 @@ export function parseRtf(rtf: string, defaults: RtfDefaults): RichParagraph[] {
   let groupStart = false; // just after "{": a \* or destination word may follow
 
   const color = (i: number, fallback: RGB): RGB => (i >= 0 && colors[i]) || fallback;
+  const textCodepage = () => (st.font >= 0 ? fontCodepage.get(st.font) : undefined) ?? docCodepage;
 
   const addText = (text: string) => {
     if (!text) return;
@@ -97,8 +121,19 @@ export function parseRtf(rtf: string, defaults: RtfDefaults): RichParagraph[] {
       case 'fonttbl': st.dest = 'fonttbl'; return;
       case 'colortbl': st.dest = 'colortbl'; return;
       case 'f':
-        if (st.dest === 'fonttbl') fontEntry = { index: param ?? 0, name: '' };
+        if (st.dest === 'fonttbl') fontEntry = { index: param ?? 0, name: '', codepage: -1 };
         else st.font = param ?? 0;
+        return;
+      case 'fcharset':
+        if (st.dest === 'fonttbl' && param !== null && CHARSET_CODEPAGE[param] !== undefined) {
+          fontEntry.codepage = CHARSET_CODEPAGE[param];
+        }
+        return;
+      case 'cpg':
+        if (st.dest === 'fonttbl' && param) fontEntry.codepage = param;
+        return;
+      case 'ansicpg':
+        if (param) docCodepage = param;
         return;
       case 'red': colorEntry.r = param ?? 0; colorEntry.set = true; return;
       case 'green': colorEntry.g = param ?? 0; colorEntry.set = true; return;
@@ -144,9 +179,20 @@ export function parseRtf(rtf: string, defaults: RtfDefaults): RichParagraph[] {
 
   let i = 0;
   let text = '';
+  const flushBytes = () => {
+    if (bytes.length) {
+      text += decodeBytes(bytes, bytesCodepage);
+      bytes = [];
+    }
+  };
   const flush = () => {
+    flushBytes();
     addText(text);
     text = '';
+  };
+  const saveFont = () => {
+    fonts.set(fontEntry.index, fontEntry.name.replace(/;\s*$/, '').trim());
+    if (fontEntry.codepage > 0) fontCodepage.set(fontEntry.index, fontEntry.codepage);
   };
   const n = rtf.length;
   while (i < n) {
@@ -161,8 +207,8 @@ export function parseRtf(rtf: string, defaults: RtfDefaults): RichParagraph[] {
     if (ch === '}') {
       flush();
       if (st.dest === 'fonttbl' && fontEntry.name) {
-        fonts.set(fontEntry.index, fontEntry.name.replace(/;\s*$/, '').trim());
-        fontEntry = { index: 0, name: '' };
+        saveFont();
+        fontEntry = { index: 0, name: '', codepage: -1 };
       }
       st = stack.pop() ?? st;
       groupStart = false;
@@ -203,7 +249,10 @@ export function parseRtf(rtf: string, defaults: RtfDefaults): RichParagraph[] {
           continue;
         }
         if (st.dest === 'colortbl') continue;
-        text += cp1252(byte);
+        const cp = textCodepage();
+        if (bytes.length && cp !== bytesCodepage) flushBytes();
+        bytesCodepage = cp;
+        bytes.push(byte);
         continue;
       }
       if (next === '\n' || next === '\r') {
@@ -216,6 +265,7 @@ export function parseRtf(rtf: string, defaults: RtfDefaults): RichParagraph[] {
       if (next === '~') { text += ' '; i += 2; continue; }
       if (next === '-' || next === '_') { i += 2; continue; }
       // \\ \{ \} and other escaped characters
+      flushBytes();
       groupStart = false;
       if (skipChars > 0) skipChars--;
       else text += next;
@@ -237,8 +287,8 @@ export function parseRtf(rtf: string, defaults: RtfDefaults): RichParagraph[] {
     }
     if (st.dest === 'fonttbl' && ch === ';') {
       flush();
-      fonts.set(fontEntry.index, fontEntry.name.trim());
-      fontEntry = { index: fontEntry.index, name: '' };
+      saveFont();
+      fontEntry = { index: fontEntry.index, name: '', codepage: -1 };
       i++;
       continue;
     }
@@ -247,6 +297,7 @@ export function parseRtf(rtf: string, defaults: RtfDefaults): RichParagraph[] {
       i++;
       continue;
     }
+    flushBytes();
     text += ch;
     i++;
   }

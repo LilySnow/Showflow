@@ -92,12 +92,13 @@ function readBox(el: PElement): RichBox | null {
     size: a.font?.size || 72,
     color: to255(a.text_solid_fill, [255, 255, 255]),
     stroke: { width: strokeWidth, color: to255(a.stroke_color, [0, 0, 0]) },
-    align: ALIGN[a.paragraph_style?.alignment ?? 2] ?? 'center',
+    // a value of 0 (left, top) is left out of the file, so "missing" means 0
+    align: a.paragraph_style ? ALIGN[a.paragraph_style.alignment ?? 0] ?? 'center' : 'center',
   });
   if (!paragraphs.some((p) => p.runs.some((r) => r.text.trim()))) return null;
   const b = g.bounds ?? {};
   const bounds: Box = [b.origin?.x ?? 0, b.origin?.y ?? 0, b.size?.width ?? 0, b.size?.height ?? 0];
-  return { bounds, valign: VALIGN[t.vertical_alignment ?? 1] ?? 'middle', paragraphs };
+  return { bounds, valign: VALIGN[t.vertical_alignment ?? 0] ?? 'top', paragraphs };
 }
 
 /** Read a .pro file. Throws if it isn't one. */
