@@ -4,7 +4,7 @@
 // docs/MODULES.md. The core never needs to know what kind of item it shows.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
-  AppSettings, DisplayInfo, LiveBackground, LiveState, LiveTimer, MediaItem, Playlist, PlaylistItem,
+  AppSettings, DeckFile, DisplayInfo, LiveBackground, LiveState, LiveTimer, MediaItem, Playlist, PlaylistItem,
   RemoteKey, ScreenTarget, SlideLayout, SlideStyle, SongFile, WindowStatus,
 } from '../../shared/types';
 import { DEFAULT_LYRICS_CONFIG, EMPTY_LIVE } from '../../shared/defaults';
@@ -47,6 +47,8 @@ export function Operator() {
   const [songs, setSongs] = useState<SongFile[]>([]);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [media, setMedia] = useState<MediaItem[]>([]);
+  const [decks, setDecks] = useState<DeckFile[]>([]);
+  const seenDecks = useRef(new Map<string, DeckFile>());
   const [displays, setDisplays] = useState<DisplayInfo[]>([]);
   const [windows, setWindows] = useState<WindowStatus>({ output: false, stage: false });
 
@@ -91,7 +93,14 @@ export function Operator() {
   const reloadLibrary = useCallback(async () => {
     const a = api();
     try {
-      const [, lists, mediaList] = await Promise.all([reloadSongs(), a.playlists.get(), a.media.list()]);
+      const [, lists, mediaList, deckList] = await Promise.all([
+        reloadSongs(),
+        a.playlists.get(),
+        a.media.list(),
+        a.presentations.list(),
+      ]);
+      for (const d of deckList) seenDecks.current.set(d.file, d);
+      setDecks(deckList);
       setPlaylists(lists);
       setActivePlaylistId((id) => (id && lists.some((p) => p.id === id) ? id : lists[0]?.id ?? null));
       setMedia(mediaList);
@@ -135,9 +144,14 @@ export function Operator() {
   );
   const liveRef = useRef<LiveState>(EMPTY_LIVE);
   /** What modules read when making slides (live state as of the last publish). */
+  const deckByFile = useMemo(() => new Map([...seenDecks.current, ...decks.map((d) => [d.file, d] as const)]), [decks]);
   const contentCtx: ModuleContext = useMemo(
-    () => ({ library: { songList: songs, songs: songByFile, media }, lyrics: lyricsConfig, live: liveRef.current }),
-    [songs, songByFile, media, lyricsConfig],
+    () => ({
+      library: { songList: songs, songs: songByFile, media, presentations: deckByFile, presentationList: decks },
+      lyrics: lyricsConfig,
+      live: liveRef.current,
+    }),
+    [songs, songByFile, media, deckByFile, decks, lyricsConfig],
   );
 
   /** The newest version of an item: a playlist item may have been edited since it went live. */
@@ -442,6 +456,7 @@ export function Operator() {
           setSelection(null);
           setCursor(null);
           seenSongs.current.clear();
+          seenDecks.current.clear();
           void reloadLibrary();
         }
       })

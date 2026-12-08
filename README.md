@@ -19,6 +19,11 @@ lyrics exactly as you type them.
   them). Showflow shows every slide as it was made: text boxes, fonts and
   sizes, colours, outline, sections and their colours, and the selected
   arrangement (song order, repeats included). Showflow never changes the file.
+- **Slide editor**: make your own slides for everything that isn't a song:
+  welcome, readings, sermon points, notices. Text boxes with their own font,
+  size, colour, outline and alignment (per line if you like), drag to move and
+  resize, colour or picture/video backgrounds, undo. **Edit a copy** turns
+  any song into editable slides without touching the song file.
 - **Song library**: a folder you choose, for example on Google Drive so the
   whole team can prepare songs and playlists. Search titles and lyrics.
   Works offline.
@@ -121,9 +126,10 @@ Everything the team prepares lives in one **Showflow folder**:
 
 ```
 Showflow/
-  Songs/       lyrics, one .txt file per song
-  Playlists/   one .json file per playlist
-  Media/       pictures and videos
+  Songs/          songs: .pro files and .txt lyrics
+  Playlists/      one .json file per playlist
+  Media/          pictures and videos
+  Presentations/  slides made in Showflow's editor, one .json each
 ```
 
 The first time, Showflow makes this folder in your Documents with two example
@@ -200,7 +206,7 @@ electron/            main process: windows, displays, the shared folder, media f
 shared/              types and defaults used by both sides
 src/
   core/              the module API (module.ts), registry, error isolation
-  modules/           songs/, media/, announcement/ (each with a README)
+  modules/           songs/, slides/ (the slide editor), media/, announcement/ (each with a README)
   views/             Operator (the core window), Output (audience), Stage
   components/        playlist, slide grid, live panel, background controls, settings
   lib/layout.ts      .txt lyrics → slides (same format as propresenter-lyrics)

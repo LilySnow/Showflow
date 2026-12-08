@@ -3,5 +3,6 @@
 import songs from './songs';
 import media from './media';
 import announcement from './announcement';
+import slides from './slides';
 
-export const MODULES = [songs, media, announcement];
+export const MODULES = [songs, slides, media, announcement];

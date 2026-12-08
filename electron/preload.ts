@@ -1,6 +1,6 @@
 // The only bridge between the windows and the main process.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { AppSettings, LiveState, Playlist, RemoteKey, ScreenTarget, WindowStatus } from '../shared/types';
+import type { AppSettings, Deck, LiveState, Playlist, RemoteKey, ScreenTarget, WindowStatus } from '../shared/types';
 
 function on<T>(channel: string, cb: (value: T) => void) {
   const listener = (_e: IpcRendererEvent, value: T) => cb(value);
@@ -25,6 +25,11 @@ const api = {
     get: () => ipcRenderer.invoke('playlists:get'),
     save: (pl: Playlist) => ipcRenderer.invoke('playlists:save', pl),
     remove: (id: string) => ipcRenderer.invoke('playlists:delete', id),
+  },
+  presentations: {
+    list: () => ipcRenderer.invoke('presentations:list'),
+    save: (file: string | null, deck: Deck) => ipcRenderer.invoke('presentations:save', file, deck),
+    remove: (file: string) => ipcRenderer.invoke('presentations:delete', file),
   },
   media: {
     list: () => ipcRenderer.invoke('media:list'),

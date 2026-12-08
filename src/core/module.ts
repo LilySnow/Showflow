@@ -4,7 +4,7 @@
 // same for every one of them. See docs/MODULES.md.
 import type { ComponentType, ReactNode } from 'react';
 import type {
-  LiveState, LyricsConfig, MediaItem, MediaKind, PlaylistItem, RGB, SlideLayout, SlideStyle, SongFile,
+  DeckFile, LiveState, LyricsConfig, MediaItem, MediaKind, PlaylistItem, RGB, SlideLayout, SlideStyle, SongFile,
 } from '../../shared/types';
 
 /** A playlist item before it has an id (what a module creates or selects). */
@@ -51,6 +51,10 @@ export interface ModuleContext {
     /** All songs seen this session by file name (also ones briefly missing while syncing). */
     songs: ReadonlyMap<string, SongFile>;
     media: MediaItem[];
+    /** Showflow presentations (Presentations folder) by file name, also ones briefly missing while syncing. */
+    presentations: ReadonlyMap<string, DeckFile>;
+    /** Presentations in the folder now. */
+    presentationList: DeckFile[];
   };
   /** The look of lyrics and text slides (this computer's settings). */
   lyrics: LyricsConfig;

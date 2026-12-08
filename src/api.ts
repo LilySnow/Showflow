@@ -1,6 +1,6 @@
 // Typed access to the bridge that electron/preload.ts puts on window.showflow.
 import type {
-  AppSettings, DisplayInfo, LiveState, MediaItem, Playlist, RemoteKey, ScreenTarget, SongFile, WindowStatus,
+  AppSettings, Deck, DeckFile, DisplayInfo, LiveState, MediaItem, Playlist, RemoteKey, ScreenTarget, SongFile, WindowStatus,
 } from '../shared/types';
 
 type Unsubscribe = () => void;
@@ -18,6 +18,11 @@ export interface ShowflowApi {
     onChanged(cb: () => void): Unsubscribe;
   };
   playlists: { get(): Promise<Playlist[]>; save(pl: Playlist): Promise<void>; remove(id: string): Promise<void> };
+  presentations: {
+    list(): Promise<DeckFile[]>;
+    save(file: string | null, deck: Deck): Promise<string>;
+    remove(file: string): Promise<void>;
+  };
   media: { list(): Promise<MediaItem[]>; import(): Promise<MediaItem[]>; remove(file: string): Promise<MediaItem[]> };
   settings: {
     get(): Promise<AppSettings>;

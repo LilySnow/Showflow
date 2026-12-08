@@ -64,8 +64,42 @@ export interface SlideLayout {
   box: Box | null;
   valign: 'top' | 'middle' | 'bottom';
   title: TitleInfo | null;
-  /** Positioned text boxes with their own fonts and colours (slides from .pro files). */
+  /** Positioned text boxes with their own fonts and colours (.pro files, Showflow presentations). */
   boxes?: RichBox[];
+  /** A plain colour behind the text, part of the slide itself. */
+  backgroundColor?: RGB;
+}
+
+// ---------------------------------------------------------------------------
+// Showflow's own presentations, made in the slide editor. Saved as JSON in
+// <library>/Presentations/, so the team shares them through the folder.
+// ---------------------------------------------------------------------------
+export type DeckBackground = { kind: 'color'; color: RGB } | { kind: 'media'; file: string };
+
+export interface DeckSlide {
+  id: string;
+  /** Section heading in the slide grid, e.g. "Verse 1" (slides copied from a song). */
+  group?: { name: string; color: RGB };
+  /** A colour is part of the slide; a picture or video becomes the background layer. */
+  background?: DeckBackground | null;
+  boxes: RichBox[];
+}
+
+export interface Deck {
+  version: 1;
+  id: string;
+  title: string;
+  size: [number, number];
+  slides: DeckSlide[];
+  /** Made from a song with "Edit a copy": the song's file name. */
+  copiedFrom?: string;
+}
+
+export interface DeckFile {
+  file: string; // file name inside <library>/Presentations
+  mtime: number;
+  deck: Deck | null;
+  error?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -89,6 +123,8 @@ export interface RichParagraph {
 }
 
 export interface RichBox {
+  /** Only needed while editing (Showflow presentations). */
+  id?: string;
   bounds: Box;
   valign: 'top' | 'middle' | 'bottom';
   paragraphs: RichParagraph[];

@@ -4,6 +4,7 @@
 //   <library>/Songs/      lyrics as .txt (same format as propresenter-lyrics)
 //   <library>/Playlists/  one .json file per playlist
 //   <library>/Media/      pictures and videos
+//   <library>/Presentations/  slides made in Showflow's editor, one .json each
 // Each computer keeps its own settings (screens, look) in the app's data folder.
 //
 // Files are written one at a time and never as a whole list, so two people
@@ -14,7 +15,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import YAML from 'yaml';
 import { readProFile } from './pro-file';
-import type { AppSettings, MediaItem, MediaKind, Playlist, PlaylistItem, SongFile } from '../shared/types';
+import type {
+  AppSettings, Box, Deck, DeckBackground, DeckFile, DeckSlide, MediaItem, MediaKind, Playlist, PlaylistItem, RGB, RichBox, SongFile,
+} from '../shared/types';
 import { DEFAULT_LYRICS_CONFIG, deepMerge } from '../shared/defaults';
 
 const dataDir = () => app.getPath('userData');
@@ -96,9 +99,10 @@ export function library() {
     songs: path.join(root, 'Songs'),
     playlists: path.join(root, 'Playlists'),
     media: path.join(root, 'Media'),
+    presentations: path.join(root, 'Presentations'),
   };
   const seed = isDefault && !fs.existsSync(dirs.songs);
-  for (const d of [dirs.songs, dirs.playlists, dirs.media]) fs.mkdirSync(d, { recursive: true });
+  for (const d of [dirs.songs, dirs.playlists, dirs.media, dirs.presentations]) fs.mkdirSync(d, { recursive: true });
   if (seed) {
     for (const [name, text] of Object.entries(EXAMPLE_SONGS)) {
       fs.writeFileSync(path.join(dirs.songs, name), text, 'utf8');
@@ -362,6 +366,102 @@ export async function removeMedia(file: string): Promise<MediaItem[]> {
   return getMedia();
 }
 
+// --------------------------------------------------------------------------- presentations
+const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const rgb = (v: unknown, d: RGB): RGB =>
+  Array.isArray(v) && v.length >= 3 ? (v.slice(0, 3).map((x) => Math.max(0, Math.min(255, num(x, 0)))) as RGB) : d;
+
+/**
+ * Check a presentation read from a file (a person or another version may have
+ * written it) and fill in anything missing, so the rest of Showflow can trust it.
+ */
+export function normalizeDeck(raw: unknown, fallbackTitle: string): Deck {
+  const d = (raw ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(d.slides)) throw new Error('not a Showflow presentation (no slides)');
+  const size = Array.isArray(d.size) ? [num(d.size[0], 1920), num(d.size[1], 1080)] : [1920, 1080];
+  const slides: DeckSlide[] = (d.slides as Record<string, unknown>[]).map((s, i) => {
+    const bg = s?.background as Record<string, unknown> | null | undefined;
+    const background: DeckBackground | null =
+      bg?.kind === 'color' ? { kind: 'color', color: rgb(bg.color, [0, 0, 0]) } :
+      bg?.kind === 'media' && typeof bg.file === 'string' ? { kind: 'media', file: bg.file } : null;
+    const group = s?.group as Record<string, unknown> | undefined;
+    const boxes: RichBox[] = (Array.isArray(s?.boxes) ? (s.boxes as Record<string, unknown>[]) : []).map((b, k) => ({
+      id: typeof b?.id === 'string' ? b.id : `b${i}-${k}`,
+      bounds: (Array.isArray(b?.bounds) ? [0, 1, 2, 3].map((j) => num((b.bounds as unknown[])[j], 0)) : [0, 0, size[0], size[1]]) as Box,
+      valign: b?.valign === 'top' || b?.valign === 'bottom' ? b.valign : 'middle',
+      role: b?.role === 'title' ? 'title' : undefined,
+      paragraphs: (Array.isArray(b?.paragraphs) ? (b.paragraphs as Record<string, unknown>[]) : []).map((p) => ({
+        align: p?.align === 'left' || p?.align === 'right' || p?.align === 'justify' ? p.align : 'center',
+        runs: (Array.isArray(p?.runs) ? (p.runs as Record<string, unknown>[]) : []).map((r) => {
+          const st = (r?.stroke ?? {}) as Record<string, unknown>;
+          return {
+            text: String(r?.text ?? ''),
+            font: typeof r?.font === 'string' && r.font ? r.font : 'HelveticaNeue',
+            size: Math.max(1, num(r?.size, 72)),
+            color: rgb(r?.color, [255, 255, 255]),
+            bold: r?.bold === true,
+            italic: r?.italic === true,
+            stroke: { width: Math.max(0, num(st.width, 0)), color: rgb(st.color, [0, 0, 0]) },
+          };
+        }),
+      })),
+    }));
+    return {
+      id: typeof s?.id === 'string' ? s.id : `s${i}`,
+      group: group && typeof group.name === 'string' ? { name: group.name, color: Array.isArray(group.color) ? (group.color.slice(0, 3).map((x) => Math.max(0, Math.min(1, num(x, 0.4)))) as RGB) : [0.4, 0.4, 0.4] } : undefined,
+      background,
+      boxes,
+    };
+  });
+  return {
+    version: 1,
+    id: typeof d.id === 'string' ? d.id : newId(),
+    title: typeof d.title === 'string' && d.title.trim() ? d.title : fallbackTitle,
+    size: size as [number, number],
+    slides,
+    copiedFrom: typeof d.copiedFrom === 'string' ? d.copiedFrom : undefined,
+  };
+}
+
+/** Only plain .json file names inside the Presentations folder. */
+function deckPath(file: string): string {
+  const name = path.basename(file);
+  if (name !== file || !name.toLowerCase().endsWith('.json') || name.startsWith('.')) throw new Error('Bad presentation file name');
+  return path.join(library().presentations, name);
+}
+
+export function listPresentations(): DeckFile[] {
+  const dir = library().presentations;
+  const out: DeckFile[] = [];
+  for (const file of fs.readdirSync(dir)) {
+    if (!file.toLowerCase().endsWith('.json') || file.startsWith('.')) continue;
+    const full = path.join(dir, file);
+    try {
+      const mtime = fs.statSync(full).mtimeMs;
+      try {
+        out.push({ file, mtime, deck: normalizeDeck(JSON.parse(fs.readFileSync(full, 'utf8')), path.basename(file, '.json')) });
+      } catch (e) {
+        out.push({ file, mtime, deck: null, error: `Couldn't read this presentation: ${e instanceof Error ? e.message : String(e)}` });
+      }
+    } catch {
+      // being synced right now
+    }
+  }
+  return out.sort((a, b) => (a.deck?.title ?? a.file).localeCompare(b.deck?.title ?? b.file, undefined, { numeric: true }));
+}
+
+/** Save a presentation; a new one (file = null) gets a file name from its title. */
+export function savePresentation(file: string | null, deck: Deck): string {
+  const clean = normalizeDeck(deck, deck.title || 'Untitled');
+  const name = file ?? uniqueFile(library().presentations, safeFileName(clean.title), '.json');
+  writeAtomic(deckPath(name), JSON.stringify(clean, null, 2) + '\n');
+  return name;
+}
+
+export async function deletePresentation(file: string) {
+  await shell.trashItem(deckPath(file));
+}
+
 // --------------------------------------------------------------------------- watching
 /**
  * Tell the app when anything in the library changes, e.g. because Google
@@ -405,7 +505,7 @@ export function watchLibrary(onChange: () => void): () => void {
   const signature = () => {
     try {
       const dirs = library();
-      return [dirs.songs, dirs.playlists, dirs.media]
+      return [dirs.songs, dirs.playlists, dirs.media, dirs.presentations]
         .map((d) =>
           fs
             .readdirSync(d)

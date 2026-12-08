@@ -1,7 +1,7 @@
 # Writing a Showflow module
 
-Everything Showflow can put on screen comes from a **module**: songs, pictures
-and videos, announcements. A module is one folder in `src/modules/`. You can
+Everything Showflow can put on screen comes from a **module**: songs, slides
+made in the editor, pictures and videos, announcements. A module is one folder in `src/modules/`. You can
 add a feature, such as Bible verses or a countdown slide, without touching the
 rest of the app.
 

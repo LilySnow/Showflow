@@ -107,7 +107,7 @@ function RichBoxEl({ box }: { box: RichBox }) {
 export function SlideCanvas({ slide, style }: { slide: SlideLayout | null; style: SlideStyle }) {
   const [W, H] = style.slideSize;
   return (
-    <div className="ln-slide" style={{ width: W, height: H }}>
+    <div className="ln-slide" style={{ width: W, height: H, background: slide?.backgroundColor ? rgb(slide.backgroundColor) : undefined }}>
       {slide?.box && (
         <div
           className="ln-box"

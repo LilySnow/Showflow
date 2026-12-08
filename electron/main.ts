@@ -2,7 +2,7 @@
 // from the operator window to the audience output and the stage display.
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron';
 import path from 'node:path';
-import type { AppSettings, DisplayInfo, LiveState, Playlist, RemoteKey, ScreenTarget, WindowStatus } from '../shared/types';
+import type { AppSettings, Deck, DisplayInfo, LiveState, Playlist, RemoteKey, ScreenTarget, WindowStatus } from '../shared/types';
 import { EMPTY_LIVE } from '../shared/defaults';
 import { handleMediaProtocol, registerMediaScheme } from './media-protocol';
 import * as store from './store';
@@ -147,6 +147,10 @@ function registerIpc() {
   ipcMain.handle('playlists:get', () => store.getPlaylists());
   ipcMain.handle('playlists:save', (_e, pl: Playlist) => store.savePlaylist(pl));
   ipcMain.handle('playlists:delete', (_e, id: string) => store.deletePlaylist(id));
+
+  ipcMain.handle('presentations:list', () => store.listPresentations());
+  ipcMain.handle('presentations:save', (_e, file: string | null, deck: Deck) => store.savePresentation(file, deck));
+  ipcMain.handle('presentations:delete', (_e, file: string) => store.deletePresentation(file));
 
   ipcMain.handle('media:list', () => store.getMedia());
   ipcMain.handle('media:import', async () => {
