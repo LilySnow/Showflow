@@ -1,0 +1,18 @@
+Showflow
+Copyright 2026 Li Xue and Showflow contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The lyrics format and slide layout (src/lib/layout.ts, src/lib/tags.ts and
+src/components/SlideView.tsx) are a TypeScript port of propresenter-lyrics
+(https://github.com/LilySnow/propresenter-lyrics), Copyright 2026 Li Xue,
+Apache License 2.0.
+
+Showflow uses these open-source packages, among others:
+- pinyin-pro (MIT licence), Copyright (c) 2022-present zh-lx
+- yaml (ISC licence), Copyright Eemeli Aro
+- React (MIT licence), Copyright (c) Meta Platforms, Inc. and affiliates
+- Electron (MIT licence), Copyright (c) Electron contributors
+
+ProPresenter is a trademark of Renewed Vision. Showflow is an independent
+project and is not affiliated with or endorsed by Renewed Vision.

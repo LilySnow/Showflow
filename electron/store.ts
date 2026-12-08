@@ -1,0 +1,440 @@
+// Everything Showflow keeps on disk.
+//
+// The library folder is meant to be shared by the team, e.g. on Google Drive:
+//   <library>/Songs/      lyrics as .txt (same format as propresenter-lyrics)
+//   <library>/Playlists/  one .json file per playlist
+//   <library>/Media/      pictures and videos
+// Each computer keeps its own settings (screens, look) in the app's data folder.
+//
+// Files are written one at a time and never as a whole list, so two people
+// editing different songs or playlists at once don't overwrite each other.
+import { app, shell } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import YAML from 'yaml';
+import type { AppSettings, MediaItem, MediaKind, Playlist, PlaylistItem, SongFile } from '../shared/types';
+import { DEFAULT_LYRICS_CONFIG, deepMerge } from '../shared/defaults';
+
+const dataDir = () => app.getPath('userData');
+
+function readJson<T>(file: string, fallback: T): T {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dataDir(), file), 'utf8')) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(file: string, value: unknown) {
+  const target = path.join(dataDir(), file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const tmp = target + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2), 'utf8');
+  fs.renameSync(tmp, target); // never leave a half-written file behind
+}
+
+export const newId = () => crypto.randomUUID();
+
+// --------------------------------------------------------------------------- settings
+function defaultSettings(): AppSettings {
+  return {
+    libraryDir: defaultLibrary(),
+    outputTarget: 'window',
+    stageTarget: 'window',
+    transitionMs: 300,
+    lyrics: DEFAULT_LYRICS_CONFIG,
+  };
+}
+
+let settingsCache: AppSettings | null = null;
+
+export function getSettings(): AppSettings {
+  if (!settingsCache) settingsCache = deepMerge(defaultSettings(), readJson('settings.json', {}));
+  return settingsCache;
+}
+
+export function setSettings(patch: Partial<AppSettings>): AppSettings {
+  const next = { ...getSettings(), ...patch };
+  if (patch.lyrics) next.lyrics = deepMerge(DEFAULT_LYRICS_CONFIG, patch.lyrics);
+  settingsCache = next;
+  writeJson('settings.json', next);
+  return next;
+}
+
+/** Read a propresenter-lyrics config.yaml / .json into the lyrics settings. */
+export function importLyricsConfig(file: string): AppSettings {
+  const raw = fs.readFileSync(file, 'utf8');
+  const parsed = file.endsWith('.json') ? JSON.parse(raw) : YAML.parse(raw);
+  const lyrics = deepMerge(getSettings().lyrics, parsed ?? {});
+  return setSettings({ lyrics });
+}
+
+// --------------------------------------------------------------------------- library folder
+export const defaultLibrary = () => path.join(app.getPath('documents'), 'Showflow');
+
+/**
+ * The library folder and its three subfolders. The default folder is created
+ * (with two example songs) on first use. A chosen folder that has gone missing,
+ * for example because Google Drive isn't running, is reported instead of being
+ * silently recreated as an empty local folder.
+ */
+export function library() {
+  const root = getSettings().libraryDir;
+  const isDefault = path.resolve(root) === path.resolve(defaultLibrary());
+  if (!fs.existsSync(root)) {
+    if (!isDefault) {
+      throw new Error(
+        `The Showflow folder can't be found: ${root}. If it's on Google Drive, check that Google Drive is running, or choose the folder again (Songs → Folder…).`,
+      );
+    }
+    fs.mkdirSync(root, { recursive: true });
+  }
+  const dirs = {
+    root,
+    songs: path.join(root, 'Songs'),
+    playlists: path.join(root, 'Playlists'),
+    media: path.join(root, 'Media'),
+  };
+  const seed = isDefault && !fs.existsSync(dirs.songs);
+  for (const d of [dirs.songs, dirs.playlists, dirs.media]) fs.mkdirSync(d, { recursive: true });
+  if (seed) {
+    for (const [name, text] of Object.entries(EXAMPLE_SONGS)) {
+      fs.writeFileSync(path.join(dirs.songs, name), text, 'utf8');
+    }
+  }
+  return dirs;
+}
+
+/**
+ * The folder the user picked. Picking the Songs folder itself (common when
+ * coming from propresenter-lyrics) means its parent is the library.
+ */
+export function resolveChosenFolder(picked: string): string {
+  const hasSongsChild = fs.existsSync(path.join(picked, 'Songs'));
+  if (!hasSongsChild && path.basename(picked).toLowerCase() === 'songs') return path.dirname(picked);
+  return picked;
+}
+
+/** Write via a temporary file, so a reader (or Google Drive) never sees half a file. */
+function writeAtomic(target: string, data: string) {
+  const tmp = path.join(path.dirname(target), `.${path.basename(target)}.${process.pid}.tmp`);
+  fs.writeFileSync(tmp, data, 'utf8');
+  fs.renameSync(tmp, target);
+}
+
+// --------------------------------------------------------------------------- songs
+const TITLE_SECTION = /^\s*[[【]\s*(title|标题|標題|歌名)\s*[\]】]\s*$/i;
+const TITLE_LINE = /^\s*(?:@title|title\s*[:：]|标题\s*[:：])\s*(.+?)\s*$/i;
+
+/** The song title, read the same way as propresenter-lyrics does. */
+export function titleOf(text: string, file: string): string {
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (TITLE_SECTION.test(lines[i])) {
+      const t = lines.slice(i + 1).find((l) => l.trim());
+      if (t && !/^\s*[[【]/.test(t)) return t.trim();
+    }
+  }
+  for (const l of lines) {
+    const m = TITLE_LINE.exec(l);
+    if (m) return m[1];
+  }
+  return path.basename(file, path.extname(file));
+}
+
+/** Only plain file names inside the library folder are accepted. */
+function songPath(file: string): string {
+  const name = path.basename(file);
+  if (name !== file || !name.toLowerCase().endsWith('.txt')) throw new Error('Bad song file name');
+  return path.join(library().songs, name);
+}
+
+export function listSongs(): SongFile[] {
+  const dir = library().songs;
+  const out: SongFile[] = [];
+  for (const file of fs.readdirSync(dir)) {
+    if (!file.toLowerCase().endsWith('.txt') || file.startsWith('.')) continue;
+    try {
+      const full = path.join(dir, file);
+      const text = fs.readFileSync(full, 'utf8');
+      out.push({ file, text, title: titleOf(text, file), mtime: fs.statSync(full).mtimeMs });
+    } catch {
+      // being synced right now: it will be read on the next change
+    }
+  }
+  return out.sort((a, b) => a.title.localeCompare(b.title));
+}
+
+function safeFileName(title: string): string {
+  const base = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
+  return (base || 'Untitled').slice(0, 80);
+}
+
+function uniqueFile(dir: string, base: string, ext: string): string {
+  let name = `${base}${ext}`;
+  for (let i = 2; fs.existsSync(path.join(dir, name)); i++) name = `${base} ${i}${ext}`;
+  return name;
+}
+
+/** Save a song. A new song (file = null) gets a file name from its title. */
+export function saveSong(file: string | null, text: string): string {
+  const name = file ?? uniqueFile(library().songs, safeFileName(titleOf(text, 'Untitled.txt')), '.txt');
+  writeAtomic(songPath(name), text);
+  return name;
+}
+
+export async function deleteSong(file: string) {
+  await shell.trashItem(songPath(file)); // to the Trash, so it can be recovered
+}
+
+/** Copy .txt files from elsewhere into the library. */
+export function importSongs(paths: string[]): string[] {
+  return paths.map((p) => {
+    const text = fs.readFileSync(p, 'utf8');
+    const name = uniqueFile(library().songs, safeFileName(path.basename(p, path.extname(p))), '.txt');
+    writeAtomic(songPath(name), text);
+    return name;
+  });
+}
+
+// --------------------------------------------------------------------------- playlists
+interface PlaylistFile {
+  file: string;
+  mtime: number;
+  playlist: Playlist;
+}
+
+function readPlaylistFiles(): PlaylistFile[] {
+  const dir = library().playlists;
+  const out: PlaylistFile[] = [];
+  for (const file of fs.readdirSync(dir)) {
+    if (!file.toLowerCase().endsWith('.json') || file.startsWith('.')) continue;
+    try {
+      const full = path.join(dir, file);
+      const data = JSON.parse(fs.readFileSync(full, 'utf8'));
+      if (typeof data?.id !== 'string' || !Array.isArray(data.items)) continue;
+      const playlist: Playlist = {
+        id: data.id,
+        name: typeof data.name === 'string' ? data.name : path.basename(file, '.json'),
+        items: data.items.filter((i: PlaylistItem) => i && typeof i.id === 'string'),
+      };
+      out.push({ file, mtime: fs.statSync(full).mtimeMs, playlist });
+    } catch {
+      // half-synced or not a playlist: skip it
+    }
+  }
+  return out;
+}
+
+/**
+ * All playlists. If Google Drive made a conflict copy ("Service (1).json") of
+ * the same playlist, the most recently changed one wins.
+ */
+export function getPlaylists(): Playlist[] {
+  const byId = new Map<string, PlaylistFile>();
+  for (const pf of readPlaylistFiles()) {
+    const seen = byId.get(pf.playlist.id);
+    if (!seen || pf.mtime > seen.mtime) byId.set(pf.playlist.id, pf);
+  }
+  return [...byId.values()]
+    .sort((a, b) => a.playlist.name.localeCompare(b.playlist.name, undefined, { numeric: true }))
+    .map((pf) => pf.playlist);
+}
+
+/** Save one playlist; renaming it renames its file. */
+export function savePlaylist(pl: Playlist) {
+  const dir = library().playlists;
+  const files = readPlaylistFiles();
+  const mine = files.filter((f) => f.playlist.id === pl.id);
+  const wanted = `${safeFileName(pl.name)}.json`;
+  const takenByOther = files.some((f) => f.file === wanted && f.playlist.id !== pl.id);
+  // keep the current file name unless the playlist was renamed; two playlists
+  // with the same name get "Name 2.json"
+  const target =
+    mine.find((f) => f.file === wanted)?.file ??
+    (takenByOther ? mine[0]?.file ?? uniqueFile(dir, safeFileName(pl.name), '.json') : wanted);
+  const data = JSON.stringify({ id: pl.id, name: pl.name, items: pl.items }, null, 2) + '\n';
+  const full = path.join(dir, target);
+  // unchanged playlists aren't rewritten, so Google Drive has nothing to sync
+  if (!fs.existsSync(full) || fs.readFileSync(full, 'utf8') !== data) writeAtomic(full, data);
+  for (const f of mine) if (f.file !== target) fs.rmSync(path.join(dir, f.file), { force: true });
+}
+
+/** Move a playlist to the Trash (Google Drive keeps it in its own Trash too). */
+export async function deletePlaylist(id: string) {
+  const dir = library().playlists;
+  for (const f of readPlaylistFiles()) {
+    if (f.playlist.id === id) await shell.trashItem(path.join(dir, f.file));
+  }
+}
+
+// --------------------------------------------------------------------------- media
+const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.avif'];
+const VIDEO_EXT = ['.mp4', '.m4v', '.mov', '.webm', '.ogv'];
+export const MEDIA_EXTENSIONS = [...IMAGE_EXT, ...VIDEO_EXT].map((e) => e.slice(1));
+
+export function mediaKind(file: string): MediaKind | null {
+  const ext = path.extname(file).toLowerCase();
+  if (IMAGE_EXT.includes(ext)) return 'image';
+  if (VIDEO_EXT.includes(ext)) return 'video';
+  return null;
+}
+
+/** Path of a media file, or null if the name isn't a plain file in the Media folder. */
+export function mediaPath(file: string): string | null {
+  if (!file || path.basename(file) !== file || file.startsWith('.') || !mediaKind(file)) return null;
+  return path.join(library().media, file);
+}
+
+/** Every picture and video in the Media folder. The file name is its id. */
+export function getMedia(): MediaItem[] {
+  return fs
+    .readdirSync(library().media)
+    .filter((f) => !f.startsWith('.') && mediaKind(f))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map((f) => ({ id: f, name: f, file: f, kind: mediaKind(f)! }));
+}
+
+/** Copy pictures and videos into the shared Media folder. */
+export async function addMedia(paths: string[]): Promise<MediaItem[]> {
+  const dir = library().media;
+  for (const p of paths) {
+    if (!mediaKind(p)) continue;
+    const ext = path.extname(p);
+    const base = path.basename(p, ext);
+    const same = path.join(dir, path.basename(p));
+    // the same file added twice: keep one copy
+    if (fs.existsSync(same) && fs.statSync(same).size === fs.statSync(p).size) continue;
+    if (path.resolve(path.dirname(p)) === path.resolve(dir)) continue;
+    const name = uniqueFile(dir, safeFileName(base), ext.toLowerCase());
+    const tmp = path.join(dir, `.${name}.${process.pid}.tmp`);
+    await fs.promises.copyFile(p, tmp);
+    await fs.promises.rename(tmp, path.join(dir, name));
+  }
+  return getMedia();
+}
+
+/** Move a media file to the Trash: it disappears for the whole team. */
+export async function removeMedia(file: string): Promise<MediaItem[]> {
+  const p = mediaPath(file);
+  if (p && fs.existsSync(p)) await shell.trashItem(p);
+  return getMedia();
+}
+
+// --------------------------------------------------------------------------- watching
+/**
+ * Tell the app when anything in the library changes, e.g. because Google
+ * Drive synced a teammate's edit. Changes are bundled: one call per quiet
+ * moment, not one per file. Also notices when a missing folder comes back.
+ */
+export function watchLibrary(onChange: () => void): () => void {
+  let watcher: fs.FSWatcher | null = null;
+  let timer: NodeJS.Timeout | null = null;
+  let retry: NodeJS.Timeout | null = null;
+  let stopped = false;
+
+  const fire = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(onChange, 700);
+  };
+  const start = () => {
+    if (stopped) return;
+    try {
+      const root = library().root;
+      watcher = fs.watch(root, { recursive: true }, (_event, name) => {
+        const n = String(name ?? '');
+        if (n && path.basename(n).startsWith('.')) return; // our own temp files, Drive's hidden files
+        fire();
+      });
+      watcher.on('error', () => {
+        watcher?.close();
+        watcher = null;
+        retry = setTimeout(start, 5000); // e.g. the Drive folder went away for a moment
+        fire();
+      });
+    } catch {
+      retry = setTimeout(start, 5000);
+    }
+  };
+  start();
+
+  // Safety net: file-change notifications can be missed (cloud folders, some
+  // Linux setups), so also compare names, sizes and times every few seconds.
+  let lastSignature = '';
+  const signature = () => {
+    try {
+      const dirs = library();
+      return [dirs.songs, dirs.playlists, dirs.media]
+        .map((d) =>
+          fs
+            .readdirSync(d)
+            .filter((f) => !f.startsWith('.'))
+            .map((f) => {
+              const st = fs.statSync(path.join(d, f), { throwIfNoEntry: false });
+              return st ? `${f}:${st.size}:${st.mtimeMs}` : f;
+            })
+            .sort()
+            .join('|'),
+        )
+        .join('#');
+    } catch {
+      return 'missing';
+    }
+  };
+  lastSignature = signature();
+  const poll = setInterval(() => {
+    const now = signature();
+    if (now !== lastSignature) {
+      lastSignature = now;
+      fire();
+    }
+  }, 3000);
+
+  return () => {
+    stopped = true;
+    watcher?.close();
+    clearInterval(poll);
+    if (timer) clearTimeout(timer);
+    if (retry) clearTimeout(retry);
+  };
+}
+
+
+// --------------------------------------------------------------------------- examples
+// Written for Showflow (the hymn text is from 1779 and in the public domain).
+const EXAMPLE_SONGS: Record<string, string> = {
+  'Amazing Grace.txt': `[Title]
+Amazing Grace
+
+[Verse 1]
+Amazing grace! How sweet the sound // That saved a wretch like me!
+I once was lost, but now am found // Was blind, but now I see.
+
+[Verse 2]
+'Twas grace that taught my heart to fear // And grace my fears relieved
+How precious did that grace appear // The hour I first believed
+
+[Verse 3]
+Through many dangers, toils and snares // I have already come
+'Tis grace hath brought me safe thus far // And grace will lead me home
+
+[Order] V1 V2 V3 V1
+`,
+  'Showflow demo (bilingual).txt': `[Title]
+Showflow demo 演示
+
+[Verse 1]
+主啊我们来到祢面前 | Heer, wij komen voor uw aangezicht
+祢的光照亮我们 | Uw licht schijnt over ons
+
+[Chorus]
+我们要赞美祢 | Wij zullen U loven
+Wij zingen voor U | 我们向祢歌唱
+//
+一同举起双手 | Samen heffen wij de handen
+//
+
+[Order] V1 C V1 C
+`,
+};
