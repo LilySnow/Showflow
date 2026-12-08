@@ -63,7 +63,7 @@ export function SongLibrary({ ctx, actions }: LibraryPanelProps) {
 
   const edit = (file: string) => {
     const s = ctx.library.songs.get(file);
-    if (s) openSongEditor({ file, text: s.text }, ctx.lyrics, actions);
+    if (s?.kind === 'txt') openSongEditor({ file, text: s.text }, ctx.lyrics, actions); // .pro files are made elsewhere
   };
 
   return (
@@ -76,7 +76,7 @@ export function SongLibrary({ ctx, actions }: LibraryPanelProps) {
           </button>
           <button
             onClick={() => api().library.import().then(actions.reloadLibrary).catch(actions.report)}
-            title="Copy lyrics .txt files into the Songs folder"
+            title="Copy ProPresenter .pro files or lyrics .txt files into the Songs folder"
           >
             Import
           </button>
@@ -97,9 +97,14 @@ export function SongLibrary({ ctx, actions }: LibraryPanelProps) {
             onDoubleClick={() => edit(s.file)}
             draggable
             onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ type: 'song', file: s.file }))}
-            title="Click to see the slides, double-click to edit, drag to a playlist"
+            title={
+              s.kind === 'pro'
+                ? 'ProPresenter file. Click to see the slides, drag to a playlist'
+                : 'Click to see the slides, double-click to edit, drag to a playlist'
+            }
           >
             <span className="grow">{s.title}</span>
+            {s.kind === 'pro' && <span className={`badge-pro ${s.error ? 'bad' : ''}`}>{s.error ? '!' : 'PRO'}</span>}
             <button
               className="mini"
               title="Add to the playlist"

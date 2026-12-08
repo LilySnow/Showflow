@@ -126,9 +126,9 @@ function registerIpc() {
   ipcMain.handle('library:delete', (_e, file: string) => store.deleteSong(file));
   ipcMain.handle('library:import', async () => {
     const r = await dialog.showOpenDialog(operator!, {
-      title: 'Import lyrics',
+      title: 'Import songs',
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Lyrics text', extensions: ['txt'] }],
+      filters: [{ name: 'Songs (ProPresenter .pro or lyrics .txt)', extensions: ['pro', 'txt'] }],
     });
     return r.canceled ? [] : store.importSongs(r.filePaths);
   });

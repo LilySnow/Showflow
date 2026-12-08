@@ -1,14 +1,18 @@
 # Songs module
 
-Song lyrics from the library's `Songs/` folder, one `.txt` file per song, in
-the same format as
-[propresenter-lyrics](https://github.com/LilySnow/propresenter-lyrics).
+Songs from the library's `Songs/` folder:
 
-- **Playlist item:** `{ "type": "song", "file": "Amazing Grace.txt" }`
+- **`.pro`** (ProPresenter 7, for example from
+  [propresenter-lyrics](https://github.com/LilySnow/propresenter-lyrics)):
+  read by `electron/pro-file.ts` and `shared/rtf.ts`, shown exactly as made
+  (text boxes, fonts, colours, outline, sections, selected arrangement).
+  Read-only.
+- **`.txt`** lyrics written in Showflow, laid out by `src/lib/layout.ts`
+  (same format as propresenter-lyrics; Showflow adds no pinyin or translations).
+
+- **Playlist item:** `{ "type": "song", "file": "Amazing Grace.pro" }`
 - **Library panel:** the Songs tab in the sidebar (search, new, import)
-- **Item actions:** Edit, which opens the song editor
-- **Layout:** `src/lib/layout.ts` (pinyin, translations, `[Order]`, pages);
-  keep it compatible with propresenter-lyrics' `slide_layout.py`.
+- **Item actions:** Edit for `.txt` songs
 
 | File | What |
 | --- | --- |

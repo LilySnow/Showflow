@@ -7,17 +7,36 @@ import { api } from '../api';
 import { formatSeconds, remaining } from '../lib/timer';
 import { useRemoteKeys } from './remoteKeys';
 
+/** The lines to show on the stage display: text and how prominent it is. */
+function stageLines(slide: SlideLayout): { text: string; role: string }[] {
+  const lines = slide.rows.filter((r) => r.role !== 'spacer').map((r) => ({ text: r.text, role: r.role }));
+  if (slide.boxes) {
+    // .pro slides: every line of every text box except the song title; smaller
+    // lines (pinyin, translations) are drawn smaller, like on the slide
+    const paras = slide.boxes
+      .filter((b) => b.role !== 'title')
+      .flatMap((b) => b.paragraphs)
+      .map((p) => ({ text: p.runs.map((r) => r.text).join(''), size: Math.max(0, ...p.runs.map((r) => r.size)) }))
+      .filter((p) => p.text.replace(/\u00a0/g, ' ').trim());
+    const biggest = Math.max(1, ...paras.map((p) => p.size));
+    for (const p of paras) {
+      const ratio = p.size / biggest;
+      lines.push({ text: p.text, role: ratio >= 0.85 ? 'primary' : ratio >= 0.62 ? 'translation' : 'pinyin' });
+    }
+  }
+  return lines;
+}
+
 function SlideText({ slide, dim = false }: { slide: SlideLayout | null; dim?: boolean }) {
-  if (!slide || !slide.rows.length) return <div className="stage-empty">—</div>;
+  const lines = slide ? stageLines(slide) : [];
+  if (!lines.length) return <div className="stage-empty">—</div>;
   return (
     <div className={`stage-text ${dim ? 'dim' : ''}`}>
-      {slide.rows
-        .filter((r) => r.role !== 'spacer')
-        .map((r, i) => (
-          <div key={i} className={`stage-row role-${r.role}`}>
-            {r.text}
-          </div>
-        ))}
+      {lines.map((l, i) => (
+        <div key={i} className={`stage-row role-${l.role}`}>
+          {l.text}
+        </div>
+      ))}
     </div>
   );
 }

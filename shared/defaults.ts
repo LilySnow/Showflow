@@ -26,7 +26,6 @@ export const DEFAULT_LYRICS_CONFIG: LyricsConfig = {
     bottom_margin: 20,
   },
   markers: { page_break: '//', line_break: '//', translation_sep: '|｜∣│' },
-  show_pinyin: true,
   show_title: true,
 };
 

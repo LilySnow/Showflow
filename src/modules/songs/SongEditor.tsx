@@ -129,7 +129,7 @@ function FormatHelp() {
         <code>[Order] V1 C V2 C B C</code> play order, repeats included
       </div>
       <div>
-        <code>求主留我 | Heer, houd mij</code> lyric | translation. Chinese lines get pinyin automatically.
+        <code>求主留我 | Heer, houd mij</code> lyric | translation (both shown as typed).
       </div>
       <div>
         One line per slide. A line with only <code>//</code> starts a new slide, so the lines between share one.

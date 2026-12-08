@@ -20,6 +20,7 @@ export interface LyricsConfig {
   margins: { left: number; right: number; top: number; bottom: number };
   vertical_align: 'top' | 'middle' | 'bottom';
   fonts: { chinese: string; latin: string };
+  /** pinyin: kept so a propresenter-lyrics config.yaml reads as-is; Showflow doesn't add pinyin. */
   chinese: { pinyin: Tier; primary: Tier; translation: Tier };
   latin: { primary: Tier; translation: Tier };
   title: Tier & {
@@ -29,8 +30,6 @@ export interface LyricsConfig {
     bottom_margin: number;
   };
   markers: { page_break: string; line_break: string; translation_sep: string };
-  /** Showflow only: show automatic pinyin above Chinese lines. */
-  show_pinyin: boolean;
   /** Showflow only: show the song title in the corner of each slide. */
   show_title: boolean;
 }
@@ -65,6 +64,45 @@ export interface SlideLayout {
   box: Box | null;
   valign: 'top' | 'middle' | 'bottom';
   title: TitleInfo | null;
+  /** Positioned text boxes with their own fonts and colours (slides from .pro files). */
+  boxes?: RichBox[];
+}
+
+// ---------------------------------------------------------------------------
+// Rich text boxes: slides read from ProPresenter .pro files are shown exactly
+// as they were made, each text box at its own position with its own fonts.
+// ---------------------------------------------------------------------------
+export interface RichRun {
+  text: string;
+  font: string; // PostScript name, e.g. PingFangSC-Regular
+  size: number; // points, in slide pixels
+  color: RGB; // 0-255
+  bold: boolean;
+  italic: boolean;
+  /** Outline: width in percent of the font size (0 = none). */
+  stroke: { width: number; color: RGB };
+}
+
+export interface RichParagraph {
+  align: 'left' | 'center' | 'right' | 'justify';
+  runs: RichRun[];
+}
+
+export interface RichBox {
+  bounds: Box;
+  valign: 'top' | 'middle' | 'bottom';
+  paragraphs: RichParagraph[];
+  /** 'title': the song title in a corner (left out of the stage display). */
+  role?: 'title';
+}
+
+/** A song read from a ProPresenter .pro file. */
+export interface ProSong {
+  title: string;
+  slideSize: [number, number];
+  groups: { name: string; color: RGB; slides: RichBox[][] }[];
+  /** Play order (group indexes) from the selected arrangement, repeats included. */
+  order: number[] | null;
 }
 
 export interface SectionLayout {
@@ -90,10 +128,16 @@ export interface SongLayout extends SlideStyle {
 // Library, playlists, media, settings
 // ---------------------------------------------------------------------------
 export interface SongFile {
-  file: string; // file name inside the library folder
+  file: string; // file name inside the Songs folder
+  kind: 'txt' | 'pro';
   title: string;
+  /** The lyrics text (.txt), or all slide text for searching (.pro). */
   text: string;
   mtime: number;
+  /** The slides of a .pro file. */
+  pro?: ProSong;
+  /** Why a .pro file couldn't be read. */
+  error?: string;
 }
 
 export type MediaKind = 'image' | 'video';

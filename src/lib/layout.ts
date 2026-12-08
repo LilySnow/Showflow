@@ -1,5 +1,7 @@
-// What goes on each slide. A TypeScript port of propresenter-lyrics'
-// slide_layout.py, so a lyrics file gives the same slides in both tools.
+// What goes on each slide of a .txt song. Based on propresenter-lyrics'
+// slide_layout.py (same lyrics format), but Showflow never adds anything: no
+// pinyin, no translations. It shows exactly the text in the file. Songs that
+// need pinyin are made as .pro files by the lyrics tool.
 //
 // Lyrics format (short version; see the README for all of it):
 //   [Title]                 song title, shown small in a corner
@@ -10,14 +12,12 @@
 //   a // b                  line break inside a line
 //   //                      on its own line: page break
 //   (default: one lyric line per slide)
-import { pinyin, customPinyin } from 'pinyin-pro';
 import type {
   Box, LyricsConfig, RGB, Row, RowRole, SectionLayout, SlideLayout, SongLayout, Tier, TitleInfo,
 } from '../../shared/types';
 import { DEFAULT_LYRICS_CONFIG } from '../../shared/defaults';
 import { correctTags, GROUP_TAGS, ORDER_TAGS, TITLE_TAGS } from './tags';
 
-customPinyin({ 於: 'yú' }); // as pypinyin reads it in lyrics
 
 // --------------------------------------------------------------------------- fonts
 /** Fonts that come with every Mac: config name -> [PostScript name, family]. */
@@ -128,17 +128,6 @@ export function normalizeLatinPunct(s: string): string {
     else out += ch;
   }
   return out;
-}
-
-/** ALL-CAPS toneless pinyin: 使我们合一 -> SHI WO MEN HE YI. 祢/祂 read as 你/他. */
-export function pinyinLine(text: string): string | null {
-  const t = text.replace(/祢/g, '你').replace(/祂/g, '他');
-  try {
-    const syl = pinyin(t, { toneType: 'none', nonZh: 'removed', type: 'array' });
-    return syl.join(' ').toUpperCase().replace(/\s+/g, ' ').trim() || null;
-  } catch {
-    return null;
-  }
 }
 
 export function splitLinebreaks(s: string, marker = '//'): string[] {
@@ -343,11 +332,7 @@ function buildPageRows(lines: string[], cfg: ResolvedConfig): Row[] {
     if (!primary) continue;
     const t = hasCjk(primary) ? cfg.chinese : null;
     if (t) {
-      for (const sub of splitLinebreaks(primary, lb)) {
-        const py = cfg.show_pinyin ? pinyinLine(sub) : null;
-        if (py) rows.push(row(py, t.pinyin, 'pinyin', false));
-        rows.push(row(sub, t.primary, 'primary', true));
-      }
+      for (const sub of splitLinebreaks(primary, lb)) rows.push(row(sub, t.primary, 'primary', true));
       if (trans) {
         if (gap) rows.push(spacer());
         for (const sub of splitLinebreaks(trans, lb)) rows.push(row(sub, t.translation, 'translation'));
@@ -459,7 +444,7 @@ export interface TextLine {
 /**
  * A slide of plain text in the lyrics look (fonts, colour, outline, margins),
  * for modules that show text other than songs. Chinese lines get the Chinese
- * font automatically. No pinyin and no title in the corner.
+ * font automatically. No title in the corner.
  */
 export function textSlide(lines: TextLine[], config: LyricsConfig = DEFAULT_LYRICS_CONFIG): SlideLayout {
   const cfg = resolveFonts(config);

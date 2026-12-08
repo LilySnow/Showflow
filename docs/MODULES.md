@@ -99,9 +99,9 @@ A cue is one thing the operator can click, and that the arrow keys step to:
 ```
 
 For text, use `textSlide()` from `src/lib/layout.ts`. It uses the same fonts,
-colour, outline and margins as the lyrics, and Chinese lines get the Chinese
-font automatically. Songs use the full lyrics layout (`layoutSong`), with
-pinyin and translations.
+colour, outline and margins as `.txt` songs, and Chinese lines get the Chinese
+font automatically. For text that must keep its own fonts and positions (as in
+`.pro` songs), set `text.boxes` (see `RichBox` in `shared/types.ts`).
 
 ### What a module can read (`ctx`) and do (`actions`)
 

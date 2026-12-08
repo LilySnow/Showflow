@@ -13,7 +13,7 @@ interface Props {
 }
 
 const SAMPLE = `[Title]
-Showflow 演示
+Showflow
 [Chorus]
 求你使我们合一 | Breng ons samen`;
 
@@ -83,7 +83,11 @@ export function SettingsDialog({ settings, onChange, onImportConfig, onClose }: 
             </p>
             <p className="muted small">The settings below belong to this computer only.</p>
 
-            <h3>Lyrics look</h3>
+            <h3>Look of .txt songs and text slides</h3>
+            <p className="muted small">
+              ProPresenter .pro files keep the look they were made with (fonts, sizes, pinyin, positions). These
+              settings are for songs written as .txt in Showflow and for announcements.
+            </p>
             <div className="field-row">
               <button onClick={onImportConfig}>Import config.yaml…</button>
               <button onClick={() => onChange({ lyrics: DEFAULT_LYRICS_CONFIG })}>Reset to defaults</button>
@@ -94,10 +98,6 @@ export function SettingsDialog({ settings, onChange, onImportConfig, onClose }: 
             </div>
             <div className="field-row">
               <label className="field check">
-                <input type="checkbox" checked={c.show_pinyin} onChange={(e) => set((d) => { d.show_pinyin = e.target.checked; })} />
-                <span>Pinyin above Chinese</span>
-              </label>
-              <label className="field check">
                 <input type="checkbox" checked={c.show_title} onChange={(e) => set((d) => { d.show_title = e.target.checked; })} />
                 <span>Song title in the corner</span>
               </label>
@@ -105,7 +105,6 @@ export function SettingsDialog({ settings, onChange, onImportConfig, onClose }: 
 
             <h4>When the lyric line is Chinese</h4>
             <div className="field-row">
-              <Num label="Pinyin size" value={c.chinese.pinyin.size} onChange={(v) => set((d) => { d.chinese.pinyin.size = v; })} />
               <Num label="Chinese size" value={c.chinese.primary.size} onChange={(v) => set((d) => { d.chinese.primary.size = v; })} />
               <Num label="Translation size" value={c.chinese.translation.size} onChange={(v) => set((d) => { d.chinese.translation.size = v; })} />
             </div>

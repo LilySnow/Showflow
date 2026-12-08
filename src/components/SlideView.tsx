@@ -2,7 +2,8 @@
 // box it sits in. Same drawing rules as propresenter-lyrics' slides.js, so
 // slides look the same in both tools. All lyrics are inserted as text.
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import type { RGB, Row, SlideLayout, SlideStyle } from '../../shared/types';
+import type { RGB, RichBox, RichRun, Row, SlideLayout, SlideStyle } from '../../shared/types';
+import { FONT_CATALOG } from '../lib/layout';
 
 const WEIGHTS: [string, number][] = [
   ['ultralight', 200], ['thin', 200], ['light', 300], ['semibold', 600], ['demibold', 600],
@@ -51,6 +52,57 @@ function RowEl({ row, style }: { row: Pick<Row, 'text' | 'font' | 'family' | 'cj
 
 const JUSTIFY = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const;
 
+/** Font family for a PostScript name: PingFangSC-Medium -> PingFang SC. */
+export function familyOf(psName: string): string {
+  const want = psName.toLowerCase();
+  for (const kind of ['chinese', 'latin'] as const) {
+    for (const [ps, family] of Object.values(FONT_CATALOG[kind])) if (ps.toLowerCase() === want) return family;
+  }
+  // unknown font: drop the style part and split CamelCase (HelveticaNeue -> Helvetica Neue)
+  return psName.split('-')[0].replace(/([a-z])([A-Z])/g, '$1 $2');
+}
+
+function runStyle(r: RichRun): CSSProperties {
+  const cjk = CJK_RE.test(r.text);
+  const base = fontStyle(r.font, familyOf(r.font), cjk);
+  const css: CSSProperties = {
+    ...base,
+    // the PostScript name first: on a Mac it picks the exact font
+    fontFamily: `'${r.font.replace(/[^\w .-]/g, '')}',${base.fontFamily}`,
+    fontSize: `${r.size}px`,
+    color: rgb(r.color),
+  };
+  if (r.bold) css.fontWeight = 700;
+  if (r.italic) css.fontStyle = 'italic';
+  if (r.stroke.width) {
+    css.WebkitTextStroke = `${((r.size * r.stroke.width) / 100).toFixed(2)}px ${rgb(r.stroke.color, 'rgb(0,0,0)')}`;
+    css.paintOrder = 'stroke fill';
+  }
+  return css;
+}
+
+/** A text box from a .pro file, at its own position with its own fonts. */
+function RichBoxEl({ box }: { box: RichBox }) {
+  const [x, y, w, h] = box.bounds;
+  return (
+    <div className="ln-box" style={{ left: x, top: y, width: w, height: h, justifyContent: JUSTIFY[box.valign] ?? 'center' }}>
+      {box.paragraphs.map((p, i) => (
+        <div key={i} className="ln-row" style={{ textAlign: p.align }}>
+          {p.runs.length ? (
+            p.runs.map((r, k) => (
+              <span key={k} style={runStyle(r)}>
+                {r.text}
+              </span>
+            ))
+          ) : (
+            <span>{'\u00a0'}</span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The slide at full size, not scaled. */
 export function SlideCanvas({ slide, style }: { slide: SlideLayout | null; style: SlideStyle }) {
   const [W, H] = style.slideSize;
@@ -69,6 +121,9 @@ export function SlideCanvas({ slide, style }: { slide: SlideLayout | null; style
           ))}
         </div>
       )}
+      {slide?.boxes?.map((b, i) => (
+        <RichBoxEl key={`b${i}`} box={b} />
+      ))}
       {slide?.title && (
         <div
           className="ln-box"
@@ -133,7 +188,7 @@ export function ScaledSlide({
 
 /** True when the lyric rows don't fit in their box at full size (shown as a warning). */
 export function rowsOverflow(slide: SlideLayout): boolean {
-  if (!slide.box) return false;
+  if (!slide.box || slide.boxes) return false;
   // rough estimate: line-height "normal" is about 1.2x the font size
   const h = slide.rows.reduce((sum, r) => sum + r.size * 1.2, 0);
   return h > slide.box[3] + 1;

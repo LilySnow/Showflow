@@ -1,9 +1,12 @@
-// Songs: lyrics files from the library's Songs folder, laid out as slides with
-// pinyin and translations. See README.md in this folder.
+// Songs from the library's Songs folder:
+//  - .pro files (ProPresenter 7, e.g. from propresenter-lyrics): shown exactly
+//    as they were made: same text boxes, fonts, pinyin and translations, order.
+//  - .txt lyrics: laid out by Showflow, showing exactly the text you typed.
+// See README.md in this folder.
 import type { PlaylistItem } from '../../../shared/types';
-import { defineContentType, type Cue, type ModuleContext } from '../../core/module';
+import { defineContentType, type Cue, type ItemContent, type ModuleContext } from '../../core/module';
 import { layoutSong, playSlides, sectionCode, type PlaySlide } from '../../lib/layout';
-import type { SongLayout } from '../../../shared/types';
+import type { SongFile, SongLayout } from '../../../shared/types';
 import { rowsOverflow } from '../../components/SlideView';
 import { SongLibrary } from './SongLibrary';
 import { SongItemActions } from './SongItemActions';
@@ -14,19 +17,45 @@ export interface SongItem extends PlaylistItem {
   file: string;
 }
 
-// Laying out a song (pinyin and all) takes a moment, so keep the result until
+// Laying out a .txt song takes a moment, so keep the result until
 // the text or the settings change.
 const cache = new Map<string, { text: string; cfg: unknown; layout: SongLayout; slides: PlaySlide[] }>();
 
 export function songLayout(file: string, ctx: ModuleContext) {
   const song = ctx.library.songs.get(file);
-  if (!song) return null;
+  if (!song || song.kind !== 'txt') return null;
   const hit = cache.get(file);
   if (hit && hit.text === song.text && hit.cfg === ctx.lyrics) return hit;
   const layout = layoutSong(song.text, ctx.lyrics);
   const entry = { text: song.text, cfg: ctx.lyrics, layout, slides: playSlides(layout) };
   cache.set(file, entry);
   return entry;
+}
+
+/** Cues of a .pro song, in the order of its selected arrangement. */
+function proContent(file: SongFile): ItemContent {
+  const pro = file.pro;
+  if (!pro) return { title: file.title, cues: [], notes: [file.error ?? "Couldn't read this ProPresenter file."] };
+  const seq = pro.order ?? pro.groups.map((_, i) => i);
+  const cues: Cue[] = [];
+  seq.forEach((gi, run) => {
+    const g = pro.groups[gi];
+    if (!g) return;
+    g.slides.forEach((boxes, k) => {
+      cues.push({
+        key: `${run}:${gi}:${k}`,
+        label: sectionCode(g.name),
+        group: { name: g.name, color: g.color, start: k === 0 },
+        text: { rows: [], box: null, valign: 'middle', title: null, boxes },
+      });
+    });
+  });
+  return {
+    title: pro.title,
+    subtitle: pro.order ? pro.order.map((i) => sectionCode(pro.groups[i]?.name ?? '')).join(' ') : undefined,
+    cues,
+    style: { slideSize: pro.slideSize, textColor: [255, 255, 255], stroke: { width: 0, color: [0, 0, 0] } },
+  };
 }
 
 export default defineContentType<SongItem>({
@@ -39,6 +68,8 @@ export default defineContentType<SongItem>({
   },
 
   content(item, ctx) {
+    const file = ctx.library.songs.get(item.file);
+    if (file?.kind === 'pro') return proContent(file);
     const song = songLayout(item.file, ctx);
     if (!song) return null;
     const { layout, slides } = song;

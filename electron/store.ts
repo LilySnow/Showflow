@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import YAML from 'yaml';
+import { readProFile } from './pro-file';
 import type { AppSettings, MediaItem, MediaKind, Playlist, PlaylistItem, SongFile } from '../shared/types';
 import { DEFAULT_LYRICS_CONFIG, deepMerge } from '../shared/defaults';
 
@@ -144,21 +145,53 @@ export function titleOf(text: string, file: string): string {
 }
 
 /** Only plain file names inside the library folder are accepted. */
-function songPath(file: string): string {
+/** Song files: lyrics (.txt) and ProPresenter presentations (.pro). */
+const songKind = (file: string): SongFile['kind'] | null => {
+  const ext = path.extname(file).toLowerCase();
+  return ext === '.txt' ? 'txt' : ext === '.pro' ? 'pro' : null;
+};
+
+/** Only plain file names inside the Songs folder are accepted. */
+function songPath(file: string, kinds: SongFile['kind'][] = ['txt', 'pro']): string {
   const name = path.basename(file);
-  if (name !== file || !name.toLowerCase().endsWith('.txt')) throw new Error('Bad song file name');
+  const kind = songKind(name);
+  if (name !== file || !kind || !kinds.includes(kind)) throw new Error('Bad song file name');
   return path.join(library().songs, name);
+}
+
+// .pro files are only read again when they change
+const proCache = new Map<string, { mtime: number; size: number; result: Pick<SongFile, 'title' | 'text' | 'pro' | 'error'> }>();
+
+function readPro(full: string, file: string, st: fs.Stats): Pick<SongFile, 'title' | 'text' | 'pro' | 'error'> {
+  const hit = proCache.get(full);
+  if (hit && hit.mtime === st.mtimeMs && hit.size === st.size) return hit.result;
+  const fallback = path.basename(file, path.extname(file));
+  let result: Pick<SongFile, 'title' | 'text' | 'pro' | 'error'>;
+  try {
+    const { song, text } = readProFile(fs.readFileSync(full), fallback);
+    result = { title: song.title, text, pro: song };
+  } catch (e) {
+    result = { title: fallback, text: '', error: `Couldn't read this ProPresenter file: ${e instanceof Error ? e.message : String(e)}` };
+  }
+  proCache.set(full, { mtime: st.mtimeMs, size: st.size, result });
+  return result;
 }
 
 export function listSongs(): SongFile[] {
   const dir = library().songs;
   const out: SongFile[] = [];
   for (const file of fs.readdirSync(dir)) {
-    if (!file.toLowerCase().endsWith('.txt') || file.startsWith('.')) continue;
+    const kind = songKind(file);
+    if (!kind || file.startsWith('.')) continue;
     try {
       const full = path.join(dir, file);
-      const text = fs.readFileSync(full, 'utf8');
-      out.push({ file, text, title: titleOf(text, file), mtime: fs.statSync(full).mtimeMs });
+      const st = fs.statSync(full);
+      if (kind === 'pro') {
+        out.push({ file, kind, mtime: st.mtimeMs, ...readPro(full, file, st) });
+      } else {
+        const text = fs.readFileSync(full, 'utf8');
+        out.push({ file, kind, text, title: titleOf(text, file), mtime: st.mtimeMs });
+      }
     } catch {
       // being synced right now: it will be read on the next change
     }
@@ -180,7 +213,7 @@ function uniqueFile(dir: string, base: string, ext: string): string {
 /** Save a song. A new song (file = null) gets a file name from its title. */
 export function saveSong(file: string | null, text: string): string {
   const name = file ?? uniqueFile(library().songs, safeFileName(titleOf(text, 'Untitled.txt')), '.txt');
-  writeAtomic(songPath(name), text);
+  writeAtomic(songPath(name, ['txt']), text); // .pro files are made elsewhere and never written here
   return name;
 }
 
@@ -189,13 +222,20 @@ export async function deleteSong(file: string) {
 }
 
 /** Copy .txt files from elsewhere into the library. */
+/** Copy song files (.txt or .pro) from elsewhere into the Songs folder, unchanged. */
 export function importSongs(paths: string[]): string[] {
-  return paths.map((p) => {
-    const text = fs.readFileSync(p, 'utf8');
-    const name = uniqueFile(library().songs, safeFileName(path.basename(p, path.extname(p))), '.txt');
-    writeAtomic(songPath(name), text);
-    return name;
-  });
+  const dir = library().songs;
+  const names: string[] = [];
+  for (const p of paths) {
+    const ext = path.extname(p).toLowerCase();
+    if (!songKind(p)) continue;
+    const name = uniqueFile(dir, safeFileName(path.basename(p, path.extname(p))), ext);
+    const tmp = path.join(dir, `.${name}.${process.pid}.tmp`);
+    fs.copyFileSync(p, tmp);
+    fs.renameSync(tmp, path.join(dir, name));
+    names.push(name);
+  }
+  return names;
 }
 
 // --------------------------------------------------------------------------- playlists

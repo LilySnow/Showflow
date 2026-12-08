@@ -1,27 +1,31 @@
 # Showflow
 
 Free, open-source presentation software for worship and live events: song
-lyrics with automatic pinyin and translations, picture and video backgrounds,
-and a stage display for the band. Runs on macOS, with Windows and Linux builds
-from the same code.
+slides, picture and video backgrounds, and a stage display for the band. Runs
+on macOS, with Windows and Linux builds from the same code.
 
-Showflow reads the same lyrics files as
-[propresenter-lyrics](https://github.com/LilySnow/propresenter-lyrics), and
-lays out slides the same way, so one folder of `.txt` songs works in both.
+Showflow shows **ProPresenter 7 `.pro` files** as they are, for example
+the ones made by
+[propresenter-lyrics](https://github.com/LilySnow/propresenter-lyrics) with
+pinyin and translations already on the slides. It can also show simple `.txt`
+lyrics exactly as you type them.
 
 > Showflow is an independent project. It is not affiliated with or endorsed by
 > Renewed Vision, the maker of ProPresenter.
 
 ## What it does
 
-- **Song library**: plain `.txt` files in a folder you choose, for example on
-  Google Drive so the whole team can prepare songs and playlists. Search
-  titles and lyrics, write new songs, import existing files. Works offline.
-- **Bilingual slides**: `中文 | Nederlands` on one line. Chinese lines get
-  pinyin automatically; Dutch / English lines get their Chinese translation
-  below. Same fonts, sizes and outline settings as propresenter-lyrics, and
-  you can import its `config.yaml`.
-- **Song order**: `[Order] V1 C V2 C B C`, repeats included.
+- **ProPresenter songs**: put `.pro` files in the Songs folder (or **Import**
+  them). Showflow shows every slide as it was made: text boxes, fonts and
+  sizes, colours, outline, sections and their colours, and the selected
+  arrangement (song order, repeats included). Showflow never changes the file.
+- **Song library**: a folder you choose, for example on Google Drive so the
+  whole team can prepare songs and playlists. Search titles and lyrics.
+  Works offline.
+- **Quick `.txt` songs**: write a song in Showflow itself. `中文 | Nederlands`
+  puts a line and its translation on one slide, `[Order] V1 C V2 C` sets the
+  order. Showflow shows exactly what you type; it doesn't add pinyin or
+  translations.
 - **Playlists**: plan a service, drag to reorder. *Next* runs from the last
   slide of one song into the first slide of the next.
 - **Audience output**: on a second screen (or in a window for testing), with a
@@ -148,18 +152,25 @@ screen keep showing.
 Screens, the look of the lyrics and the fade time are settings of each
 computer and are not shared.
 
-## Lyrics file format
+## Song files
+
+**`.pro` (ProPresenter 7):** the recommended way for songs with pinyin and
+translations. Make them with propresenter-lyrics (or ProPresenter itself) and
+put them in the `Songs` folder. To change a song, make it again and replace
+the file; Showflow notices the new version by itself.
+
+**`.txt` lyrics** for quick songs written in Showflow:
 
 ```
 [Title]
-使我们合一
+Amazing Grace
 
 [Verse 1]
-求主留我於十架//在彼有生命水 | Heer, houd mij dicht bij het kruis//Daar stroomt het water
-在你的爱里面 | In uw liefde
+Amazing grace! How sweet the sound // That saved a wretch like me!
+I once was lost, but now am found // Was blind, but now I see.
 
 [Chorus]
-Wij brengen U lof | 我们向你献上赞美
+求主留我 | Heer, houd mij
 
 [Order] V1 C V1 C
 ```
@@ -168,8 +179,8 @@ Wij brengen U lof | 我们向你献上赞美
 - `[Verse 1]`, `[Chorus]`, `[Pre-Chorus]`, `[Bridge]`, … start a section.
   Typos such as `[Chrous]` are fixed. Own colour: `[Bridge | #8800cc]`.
 - `[Order] V1 C V2 C B C` sets the play order (V1 = Verse 1, C = Chorus,
-  PC = Pre-Chorus, B = Bridge; full names separated by commas also work).
-- ` | ` separates the lyric and its translation.
+  PC = Pre-Chorus, B = Bridge).
+- ` | ` puts a translation under the line (as typed; nothing is translated).
 - One lyric line per slide. A line with only `//` starts a new slide, so the
   lines between share one. `//` inside a line breaks it.
 - Other tags (`[youtube]`, `[ccli]`, `[key]`) stay in the file but aren't shown.
@@ -192,7 +203,8 @@ src/
   modules/           songs/, media/, announcement/ (each with a README)
   views/             Operator (the core window), Output (audience), Stage
   components/        playlist, slide grid, live panel, background controls, settings
-  lib/layout.ts      lyrics → slides (port of propresenter-lyrics' slide_layout.py)
+  lib/layout.ts      .txt lyrics → slides (same format as propresenter-lyrics)
+electron/pro-file.ts reads .pro files; shared/rtf.ts reads their RTF text
 ```
 
 The operator window decides what's on screen and sends a `LiveState` to the
