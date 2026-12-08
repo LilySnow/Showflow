@@ -62,8 +62,29 @@ export interface ModuleContext {
   live: LiveState;
 }
 
+/** One line in a right-click menu; null draws a divider. */
+export interface MenuItem {
+  label: string;
+  onClick(): void;
+  /** Red, for things like Delete. */
+  danger?: boolean;
+  disabled?: boolean;
+}
+
+export interface ConfirmOptions {
+  title: string;
+  message?: string;
+  /** Text of the button that goes ahead, e.g. "Delete". */
+  confirmLabel?: string;
+  danger?: boolean;
+}
+
 /** What modules can do. */
 export interface ModuleActions {
+  /** Show a right-click menu at the mouse: call from onContextMenu. */
+  openMenu(at: { clientX: number; clientY: number }, items: (MenuItem | null)[]): void;
+  /** Ask the operator to confirm (e.g. before deleting); resolves true if they agree. */
+  confirm(options: ConfirmOptions): Promise<boolean>;
   /** Show an item's cues in the centre (without going live); null clears the centre. */
   select(item: ItemDraft | null): void;
   /** Put an item live, at cue `cue` (default the first). Replaces what is live. */

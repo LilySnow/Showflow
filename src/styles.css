@@ -325,3 +325,20 @@ body[data-view='stage'] .stage-root { position: fixed; }
 .se-xywh .field input[type='number'] { width: 62px; }
 .se-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .se-buttons button { font-size: 12px; padding: 4px 8px; }
+
+/* ------------------------------------------------------------------ right-click menu, confirm */
+.context-menu {
+  position: fixed; z-index: 200; min-width: 190px; padding: 4px; display: flex; flex-direction: column;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+}
+.context-menu button { text-align: left; background: none; border: none; padding: 6px 10px; border-radius: 4px; }
+.context-menu button:hover:not(:disabled) { background: #343a47; }
+.context-menu button.danger-text { color: #ff8a8d; }
+.context-sep { height: 1px; background: var(--line); margin: 4px 2px; }
+.confirm-backdrop { z-index: 150; }
+.modal.confirm { width: min(440px, 90vw); padding: 18px 20px; gap: 8px; }
+.modal.confirm h2 { margin: 0; font-size: 15px; }
+.modal.confirm p { margin: 0; color: #c5cad5; line-height: 1.5; }
+.confirm-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.se-copy-note { padding: 6px 14px; background: #2b2614; color: #e9d9a4; border-bottom: 1px solid #4b4220; font-size: 12px; }

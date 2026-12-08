@@ -16,9 +16,11 @@ interface Props {
   onCancel(): void;
   onSave(file: string | null, text: string): void;
   onDelete?: () => void;
+  /** Open the song in the slide editor (fonts, sizes, positions). */
+  onEditLook?: () => void;
 }
 
-export function SongEditor({ state, config, onCancel, onSave, onDelete }: Props) {
+export function SongEditor({ state, config, onCancel, onSave, onDelete, onEditLook }: Props) {
   const [text, setText] = useState(state.text);
   const [debounced, setDebounced] = useState(state.text);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -53,6 +55,16 @@ export function SongEditor({ state, config, onCancel, onSave, onDelete }: Props)
           <button className="link" onClick={() => setHelp((h) => !h)}>
             {help ? 'Hide format help' : 'Format help'}
           </button>
+          {onEditLook && (
+            <button
+              className="link"
+              disabled={text !== state.text}
+              onClick={onEditLook}
+              title={text !== state.text ? 'Save your changes first' : 'Fonts, sizes and positions, in the slide editor'}
+            >
+              Change the look…
+            </button>
+          )}
           <div className="spacer" />
           {onDelete &&
             (confirmDelete ? (

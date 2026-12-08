@@ -13,6 +13,7 @@ import { api, mediaUrl, uid } from '../../api';
 import { SlideCanvas, ScaledSlide, useSize } from '../../components/SlideView';
 import { FONT_CATALOG } from '../../lib/layout';
 import { boxText, defaultRun, mediaOf, newSlide, newTextBox, slideLayout } from './deck';
+import { deletePresentation } from './actions';
 
 interface Props {
   file: string | null;
@@ -48,12 +49,14 @@ function cloneSlide(s: DeckSlide): DeckSlide {
 export function SlideEditor({ file: initialFile, initial, ctx, actions, onSaved }: Props) {
   const [file, setFile] = useState(initialFile);
   const [deck, setDeck] = useState<Deck>(() => withIds(initial));
-  const [savedJson, setSavedJson] = useState(() => (initialFile ? JSON.stringify(withIds(initial)) : ''));
+  // "changed" means changed since opening (or the last save); an untouched new
+  // presentation closes without asking, and nothing is saved
+  const [savedJson, setSavedJson] = useState(() => JSON.stringify(deck));
   const [slideIndex, setSlideIndex] = useState(0);
   const [boxId, setBoxId] = useState<string | null>(null);
   const [target, setTarget] = useState<Target>('all');
   const [copied, setCopied] = useState<CopiedStyle | null>(null);
-  const [confirm, setConfirm] = useState<'delete' | 'discard' | null>(null);
+  const [confirm, setConfirm] = useState<'discard' | null>(null);
   const [saving, setSaving] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
@@ -242,15 +245,8 @@ export function SlideEditor({ file: initialFile, initial, ctx, actions, onSaved 
   const close = () => (dirty ? setConfirm('discard') : actions.closeModal());
 
   const removePresentation = async () => {
-    if (!file) return;
-    try {
-      await api().presentations.remove(file);
-      actions.closeModal();
-      actions.select(null);
-      await actions.reloadLibrary();
-    } catch (e) {
-      actions.report(e);
-    }
+    setConfirm(null);
+    if (file && (await deletePresentation(file, deck.title, actions))) actions.closeModal();
   };
 
   // ------------------------------------------------------------------ keys
@@ -317,15 +313,7 @@ export function SlideEditor({ file: initialFile, initial, ctx, actions, onSaved 
             ↷ Redo
           </button>
           <div className="spacer" />
-          {confirm === 'delete' ? (
-            <>
-              <span className="muted small">Move this presentation to the Trash, for everyone?</span>
-              <button className="danger" onClick={removePresentation}>
-                Yes, delete
-              </button>
-              <button onClick={() => setConfirm(null)}>No</button>
-            </>
-          ) : confirm === 'discard' ? (
+          {confirm === 'discard' ? (
             <>
               <span className="muted small">Close without saving your changes?</span>
               <button className="danger" onClick={actions.closeModal}>
@@ -336,7 +324,7 @@ export function SlideEditor({ file: initialFile, initial, ctx, actions, onSaved 
           ) : (
             <>
               {file && (
-                <button className="danger-outline" onClick={() => setConfirm('delete')}>
+                <button className="danger-outline" onClick={() => void removePresentation()}>
                   Delete
                 </button>
               )}
@@ -348,6 +336,11 @@ export function SlideEditor({ file: initialFile, initial, ctx, actions, onSaved 
           </button>
         </div>
 
+        {deck.copiedFrom && (
+          <div className="se-copy-note">
+            Edited copy of the song <b>{deck.copiedFrom}</b>. Changes are saved in this copy; the song file itself stays as it is.
+          </div>
+        )}
         <div className="se-body">
           {/* ---------------------------------------------------------------- slides */}
           <div className="se-slides">

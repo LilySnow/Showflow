@@ -115,6 +115,8 @@ font automatically. For text that must keep its own fonts and positions (as in
 - `showBackground({file, name, kind})`: a picture or video behind whatever is on screen
 - `addToPlaylist(item)`, `updateItem(item)`: change playlists
 - `openModal(<YourDialog …/>)`, `closeModal()`: while a dialog is open, keys go to it, not to the show
+- `openMenu(event, items)`: a right-click menu (call it from `onContextMenu`)
+- `await confirm({ title, message, confirmLabel, danger })`: ask before something like Delete
 - `reloadLibrary()`, `report(error)`
 
 Drag an item from your panel onto the playlist with

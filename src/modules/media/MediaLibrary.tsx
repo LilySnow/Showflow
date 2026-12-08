@@ -1,13 +1,21 @@
 // The media strip at the bottom: thumbnails of the Media folder.
-import { useState } from 'react';
 import { api, mediaUrl } from '../../api';
 import type { LibraryPanelProps } from '../../core/module';
 import { DRAG_TYPE } from '../../core/drag';
 
 export function MediaLibrary({ ctx, actions }: LibraryPanelProps) {
-  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const { background, backgroundVisible } = ctx.live;
   const media = ctx.library.media;
+
+  const remove = async (file: string) => {
+    const ok = await actions.confirm({
+      title: `Delete "${file}"?`,
+      message: 'The file goes to the Trash, for everyone sharing the Showflow folder.',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (ok) await api().media.remove(file).then(() => actions.reloadLibrary()).catch(actions.report);
+  };
 
   return (
     <div className="media-strip">
@@ -29,7 +37,15 @@ export function MediaLibrary({ ctx, actions }: LibraryPanelProps) {
           key={m.id}
           className={`media-item ${background?.file === m.file ? (backgroundVisible ? 'live' : 'live cleared') : ''}`}
           title={m.name}
-          onMouseLeave={() => confirmRemove === m.id && setConfirmRemove(null)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            actions.openMenu(e, [
+              { label: 'Show behind the lyrics', onClick: () => actions.showBackground({ file: m.file, name: m.name, kind: m.kind }) },
+              { label: 'Add to playlist', onClick: () => actions.addToPlaylist({ type: 'media', mediaId: m.id }) },
+              null,
+              { label: 'Delete…', danger: true, onClick: () => void remove(m.file) },
+            ]);
+          }}
           draggable
           onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ type: 'media', mediaId: m.id }))}
         >
@@ -50,24 +66,9 @@ export function MediaLibrary({ ctx, actions }: LibraryPanelProps) {
             <button className="mini" title="Add to the playlist" onClick={() => actions.addToPlaylist({ type: 'media', mediaId: m.id })}>
               +
             </button>
-            {confirmRemove === m.id ? (
-              <button
-                className="mini danger-text"
-                title="Moves the file to the Trash, for everyone sharing this folder"
-                onClick={() =>
-                  api()
-                    .media.remove(m.file)
-                    .then(() => actions.reloadLibrary())
-                    .catch(actions.report)
-                }
-              >
-                Delete?
-              </button>
-            ) : (
-              <button className="mini" title="Delete from the shared Media folder" onClick={() => setConfirmRemove(m.id)}>
-                ×
-              </button>
-            )}
+            <button className="mini" title="Delete from the shared Media folder" onClick={() => void remove(m.file)}>
+              ×
+            </button>
           </div>
         </div>
       ))}

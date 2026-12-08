@@ -7,11 +7,14 @@ them through the folder like songs and playlists.
 
 - **Sidebar:** the Slides tab (search, + New, double-click to edit)
 - **Playlist item:** `{ "type": "slides", "file": "Welcome.json" }`
-- **Item actions:** Edit
-- **Edit a copy** (on a song, in `songs/SongItemActions.tsx`): turns a `.pro`
-  or `.txt` song into a presentation with the same slides, text boxes, fonts
-  and sizes. The song file is never changed. If the song was picked from a
-  playlist, the copy takes its place there after the first save.
+- **Item actions:** Edit. **Right-click:** Show, Edit, Add to playlist, Delete…
+- **Edited copies of songs** (`editSongLook` in `songs/actions.tsx`): Edit on
+  a `.pro` song, or "Change the look…" in a `.txt` song's words editor, turns
+  the song into a presentation with the same slides, text boxes, fonts and
+  sizes (`copiedFrom` = the song's file). The song file is never changed.
+  The next Edit opens the same copy rather than making another. If the song
+  was picked from a playlist, the copy takes its place there after the first
+  save.
 
 ## The editor (`SlideEditor.tsx`)
 

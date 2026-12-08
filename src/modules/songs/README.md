@@ -12,7 +12,9 @@ Songs from the library's `Songs/` folder:
 
 - **Playlist item:** `{ "type": "song", "file": "Amazing Grace.pro" }`
 - **Library panel:** the Songs tab in the sidebar (search, new, import)
-- **Item actions:** Edit for `.txt` songs
+- **Item actions:** Edit: the words editor for `.txt` songs (with "Change the
+  look…"), the edited copy in the slide editor for `.pro` songs
+- **Right-click:** Show, Edit, Add to playlist, Delete… (`actions.tsx`)
 
 | File | What |
 | --- | --- |

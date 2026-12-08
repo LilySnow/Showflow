@@ -15,6 +15,7 @@ interface Props {
   onSelectPlaylist(id: string | null): void;
   onPlaylistsChange(lists: Playlist[]): void;
   onSelectItem(pl: Playlist, item: PlaylistItem): void;
+  onItemMenu(e: { clientX: number; clientY: number }, pl: Playlist, item: PlaylistItem): void;
   onActivateItem(pl: Playlist, item: PlaylistItem): void;
   onAdd(item: ItemDraft): void;
   onCreate(typeId: string): void;
@@ -170,7 +171,12 @@ export function PlaylistPanel(p: Props) {
             }}
             onClick={() => p.onSelectItem(active, item)}
             onDoubleClick={() => p.onActivateItem(active, item)}
-            title="Click to see it, double-click to show it, drag to reorder"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              p.onSelectItem(active, item);
+              p.onItemMenu(e, active, item);
+            }}
+            title="Click to see it, double-click to show it, drag to reorder, right-click for more"
           >
             <span className="num">{i + 1}</span>
             <span className="kind">{itemIcon(item)}</span>

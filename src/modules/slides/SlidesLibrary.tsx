@@ -4,6 +4,7 @@ import type { LibraryPanelProps } from '../../core/module';
 import { DRAG_TYPE } from '../../core/drag';
 import { newDeck } from './deck';
 import { openDeckEditor } from './open';
+import { presentationMenu } from './actions';
 
 export function SlidesLibrary({ ctx, actions }: LibraryPanelProps) {
   const [query, setQuery] = useState('');
@@ -47,9 +48,14 @@ export function SlidesLibrary({ ctx, actions }: LibraryPanelProps) {
             key={d.file}
             onClick={() => actions.select({ type: 'slides', file: d.file })}
             onDoubleClick={() => edit(d.file)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              actions.select({ type: 'slides', file: d.file });
+              presentationMenu(e, d.file, ctx, actions);
+            }}
             draggable
             onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ type: 'slides', file: d.file }))}
-            title="Click to see the slides, double-click to edit, drag to a playlist"
+            title="Click to see the slides, double-click to edit, drag to a playlist, right-click for more"
           >
             <span className="grow">{d.deck?.title ?? d.file}</span>
             {d.error && <span className="badge-pro bad">!</span>}

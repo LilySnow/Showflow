@@ -9,7 +9,8 @@ import type {
 } from '../../shared/types';
 import { DEFAULT_LYRICS_CONFIG, EMPTY_LIVE } from '../../shared/defaults';
 import { api, defaultPlaylistName, uid } from '../api';
-import type { Cue, ItemDraft, ModuleActions, ModuleContext } from '../core/module';
+import type { ConfirmOptions, Cue, ItemDraft, ModuleActions, ModuleContext } from '../core/module';
+import { ConfirmDialog, ContextMenu, type MenuState } from '../core/ContextMenu';
 import { contentTypes, getType, itemContent, itemTitle, sameItem, withoutId } from '../core/registry';
 import { ModuleBoundary } from '../core/ModuleBoundary';
 import { keyAction } from './remoteKeys';
@@ -55,6 +56,9 @@ export function Operator() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [modal, setModal] = useState<ReactNode>(null);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [confirmState, setConfirmState] = useState<{ options: ConfirmOptions; resolve(ok: boolean): void } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sideTab, setSideTab] = useState(0);
@@ -300,7 +304,7 @@ export function Operator() {
   );
 
   // keyboard in this window, and keys passed on from the output / stage windows
-  const dialogOpen = !!modal || settingsOpen;
+  const dialogOpen = !!modal || settingsOpen || !!confirmState || !!menu;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -376,6 +380,8 @@ export function Operator() {
 
   const actions: ModuleActions = useMemo(
     () => ({
+      openMenu: (at, items) => setMenu({ x: at.clientX, y: at.clientY, items }),
+      confirm: (options) => new Promise<boolean>((resolve) => setConfirmState({ options, resolve })),
       select: (item) => setSelection(item ? { item, playlistId: null } : null),
       show: (item, cue = 0) => {
         setSelection({ item, playlistId: null });
@@ -509,6 +515,21 @@ export function Operator() {
             onSelectPlaylist={setActivePlaylistId}
             onPlaylistsChange={persistPlaylists}
             onSelectItem={(pl, item) => setSelection({ item, playlistId: pl.id })}
+            onItemMenu={(e, pl, item) =>
+              setMenu({
+                x: e.clientX,
+                y: e.clientY,
+                items: [
+                  { label: 'Show', onClick: () => activateItem(pl, item) },
+                  { label: 'Open', onClick: () => setSelection({ item, playlistId: pl.id }) },
+                  null,
+                  {
+                    label: 'Remove from playlist',
+                    onClick: () => persistPlaylists(playlists.map((p) => (p.id === pl.id ? { ...p, items: p.items.filter((i) => i.id !== item.id) } : p))),
+                  },
+                ],
+              })
+            }
             onActivateItem={activateItem}
             onAdd={(d) => void addToPlaylist(d)}
             onCreate={createItem}
@@ -588,6 +609,16 @@ export function Operator() {
       </footer>
 
       {modal}
+      {menu && <ContextMenu menu={menu} onClose={closeMenu} />}
+      {confirmState && (
+        <ConfirmDialog
+          options={confirmState.options}
+          onAnswer={(ok) => {
+            confirmState.resolve(ok);
+            setConfirmState(null);
+          }}
+        />
+      )}
       {settingsOpen && settings && (
         <SettingsDialog
           settings={settings}

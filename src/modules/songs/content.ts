@@ -1,4 +1,4 @@
-// What a song shows (its cues), for the module and for "Edit a copy".
+// What a song shows (its cues), for the module and for editing its look.
 import type { PlaylistItem, SongFile, SongLayout } from '../../../shared/types';
 import type { Cue, ItemContent, ItemDraft, ModuleContext } from '../../core/module';
 import { layoutSong, playSlides, sectionCode, type PlaySlide } from '../../lib/layout';

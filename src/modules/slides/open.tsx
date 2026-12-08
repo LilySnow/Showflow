@@ -1,5 +1,5 @@
 // Opening the slide editor from anywhere (the Slides tab, the Edit button, or
-// "Edit a copy" on a song).
+// Edit on a song).
 import type { Deck } from '../../../shared/types';
 import type { ModuleActions, ModuleContext } from '../../core/module';
 import { ModuleBoundary } from '../../core/ModuleBoundary';
