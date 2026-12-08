@@ -7,6 +7,7 @@ import { defineContentType } from '../../core/module';
 import { songContent, type SongItem } from './content';
 import { SongLibrary } from './SongLibrary';
 import { SongItemActions } from './SongItemActions';
+import { songCueMenu } from './actions';
 
 export type { SongItem } from './content';
 export { songLayout } from './content';
@@ -23,5 +24,9 @@ export default defineContentType<SongItem>({
   content: songContent,
 
   ItemActions: SongItemActions,
+  cueMenu(item, cue, { ctx, actions, inPlaylist }) {
+    const song = ctx.library.songs.get(item.file);
+    return song ? songCueMenu(song, cue, ctx, actions, { item, inPlaylist }) : [];
+  },
   library: { label: 'Songs', place: 'sidebar', Panel: SongLibrary },
 });

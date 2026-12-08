@@ -9,7 +9,7 @@ import type {
 } from '../../shared/types';
 import { DEFAULT_LYRICS_CONFIG, EMPTY_LIVE } from '../../shared/defaults';
 import { api, defaultPlaylistName, uid } from '../api';
-import type { ConfirmOptions, Cue, ItemDraft, ModuleActions, ModuleContext } from '../core/module';
+import type { ConfirmOptions, Cue, ItemDraft, MenuItem, ModuleActions, ModuleContext } from '../core/module';
 import { ConfirmDialog, ContextMenu, type MenuState } from '../core/ContextMenu';
 import { contentTypes, getType, itemContent, itemTitle, sameItem, withoutId } from '../core/registry';
 import { ModuleBoundary } from '../core/ModuleBoundary';
@@ -570,6 +570,20 @@ export function Operator() {
           canAddToPlaylist={!!selection && !selection.playlistId}
           onAddToPlaylist={() => selection && void addToPlaylist(selection.item)}
           onShow={(i) => selection && selected && showCue(selected, i, selection.playlistId)}
+          onCueMenu={(e, i) => {
+            if (!selection || !selected) return;
+            let extra: (MenuItem | null)[] = [];
+            try {
+              extra = selectedType?.cueMenu?.(selected, i, { ctx: panelCtx, actions, inPlaylist: !!selection.playlistId }) ?? [];
+            } catch (err) {
+              console.error(`[${selected.type}] cueMenu failed`, err);
+            }
+            setMenu({
+              x: e.clientX,
+              y: e.clientY,
+              items: [{ label: 'Show', onClick: () => showCue(selected, i, selection.playlistId) }, ...(extra.length ? [null, ...extra] : [])],
+            });
+          }}
           actions={
             ItemActions && selected ? (
               <ModuleBoundary module={selectedType!.label}>

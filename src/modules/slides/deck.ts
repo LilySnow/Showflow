@@ -106,3 +106,9 @@ export function applyTxtLook(boxes: RichBox[], cfg: LyricsConfig): RichBox[] {
 
 /** Text of a box, one line per paragraph (what the editor's text field shows). */
 export const boxText = (b: RichBox) => b.paragraphs.map((p) => p.runs.map((r) => r.text).join('')).join('\n');
+
+/** A copy of a slide with new ids. */
+export function cloneSlide(s: DeckSlide): DeckSlide {
+  const c = structuredClone(s);
+  return { ...c, id: uid(), boxes: c.boxes.map((b) => ({ ...b, id: uid() })) };
+}

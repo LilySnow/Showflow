@@ -1,7 +1,7 @@
 // What you can do with a song: edit it, change its look, delete it. Used by
 // the Edit button, the Songs tab and the right-click menu.
 import type { Deck, DeckSlide, LyricsConfig, SongFile } from '../../../shared/types';
-import type { ItemDraft, ModuleActions, ModuleContext } from '../../core/module';
+import type { ItemDraft, MenuItem, ModuleActions, ModuleContext } from '../../core/module';
 import { api, uid } from '../../api';
 import { applyTxtLook, boxesOf } from '../slides/deck';
 import { openDeckEditor } from '../slides/open';
@@ -37,7 +37,6 @@ export function openSongEditor(
       config={config}
       onCancel={actions.closeModal}
       onSave={save}
-      onDelete={state.file ? () => void deleteSongFile(state.file!, actions, true) : undefined}
       onEditLook={onEditLook}
     />,
   );
@@ -47,7 +46,7 @@ export function openSongEditor(
  * The song's look in the slide editor. A song file is never changed: this
  * opens the song's edited copy (a presentation), making it the first time.
  */
-export function editSongLook(song: SongFile, ctx: ModuleContext, actions: ModuleActions, place: SongPlace = {}) {
+export function editSongLook(song: SongFile, ctx: ModuleContext, actions: ModuleActions, place: SongPlace = {}, slide = 0) {
   let first = true;
   // in a playlist, the edited copy takes the song's place after saving
   const onSaved = (file: string) => {
@@ -59,7 +58,7 @@ export function editSongLook(song: SongFile, ctx: ModuleContext, actions: Module
 
   const existing = ctx.library.presentationList.find((d) => d.deck?.copiedFrom === song.file);
   if (existing?.deck) {
-    openDeckEditor({ file: existing.file, deck: existing.deck, ctx, actions, onSaved });
+    openDeckEditor({ file: existing.file, deck: existing.deck, ctx, actions, onSaved, slide });
     return;
   }
 
@@ -86,7 +85,7 @@ export function editSongLook(song: SongFile, ctx: ModuleContext, actions: Module
     slides,
     copiedFrom: song.file,
   };
-  openDeckEditor({ file: null, deck, ctx, actions, onSaved });
+  openDeckEditor({ file: null, deck, ctx, actions, onSaved, slide });
 }
 
 /** Edit: the words of a .txt song; the look of a .pro song (which is made elsewhere). */
@@ -102,7 +101,7 @@ export function editSong(song: SongFile, ctx: ModuleContext, actions: ModuleActi
 }
 
 /** Move a song file to the Trash, after asking. */
-export async function deleteSongFile(file: string, actions: ModuleActions, fromEditor = false) {
+export async function deleteSongFile(file: string, actions: ModuleActions) {
   const ok = await actions.confirm({
     title: `Delete "${file}"?`,
     message:
@@ -113,7 +112,6 @@ export async function deleteSongFile(file: string, actions: ModuleActions, fromE
   if (!ok) return;
   try {
     await api().library.remove(file);
-    if (fromEditor) actions.closeModal();
     actions.select(null);
     await actions.reloadLibrary();
   } catch (e) {
@@ -136,4 +134,15 @@ export function songMenu(
     null,
     { label: 'Delete…', danger: true, onClick: () => void deleteSongFile(song.file, actions) },
   ]);
+}
+
+/** Right-click on one slide of a song in the centre. */
+export function songCueMenu(song: SongFile, cue: number, ctx: ModuleContext, actions: ModuleActions, place: SongPlace): (MenuItem | null)[] {
+  if (song.kind === 'txt') {
+    return [
+      { label: 'Edit words', onClick: () => editSong(song, ctx, actions, place) },
+      { label: 'Change the look…', onClick: () => editSongLook(song, ctx, actions, place, cue) },
+    ];
+  }
+  return [{ label: 'Edit this slide', onClick: () => editSongLook(song, ctx, actions, place, cue) }];
 }

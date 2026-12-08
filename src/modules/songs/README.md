@@ -14,7 +14,9 @@ Songs from the library's `Songs/` folder:
 - **Library panel:** the Songs tab in the sidebar (search, new, import)
 - **Item actions:** Edit: the words editor for `.txt` songs (with "Change the
   look…"), the edited copy in the slide editor for `.pro` songs
-- **Right-click:** Show, Edit, Add to playlist, Delete… (`actions.tsx`)
+- **Right-click** in the list: Show, Edit, Add to playlist, Delete…
+  (`actions.tsx`). **Right-click a slide:** Edit this slide (`.pro`), or Edit
+  words / Change the look… (`.txt`)
 
 | File | What |
 | --- | --- |

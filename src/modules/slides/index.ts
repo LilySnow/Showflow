@@ -7,6 +7,7 @@ import { sectionCode } from '../../lib/layout';
 import { mediaOf, slideLayout } from './deck';
 import { SlidesLibrary } from './SlidesLibrary';
 import { SlidesItemActions } from './SlidesItemActions';
+import { slideMenu } from './actions';
 
 /** A presentation in a playlist: its file name in the Presentations folder. */
 export interface SlidesItem extends PlaylistItem {
@@ -55,5 +56,6 @@ export default defineContentType<SlidesItem>({
   },
 
   ItemActions: SlidesItemActions,
+  cueMenu: (item, cue, { ctx, actions }) => slideMenu(item.file, cue, ctx, actions),
   library: { label: 'Slides', place: 'sidebar', Panel: SlidesLibrary },
 });

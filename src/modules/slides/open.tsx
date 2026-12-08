@@ -13,12 +13,14 @@ export interface OpenEditor {
   actions: ModuleActions;
   /** Called after each save with the file name (e.g. to put it in a playlist). */
   onSaved?(file: string): void;
+  /** Open at this slide (0 = the first). */
+  slide?: number;
 }
 
-export function openDeckEditor({ file, deck, ctx, actions, onSaved }: OpenEditor) {
+export function openDeckEditor({ file, deck, ctx, actions, onSaved, slide = 0 }: OpenEditor) {
   actions.openModal(
     <ModuleBoundary module="Slides">
-      <SlideEditor file={file} initial={deck} ctx={ctx} actions={actions} onSaved={onSaved} />
+      <SlideEditor file={file} initial={deck} ctx={ctx} actions={actions} onSaved={onSaved} initialSlide={slide} />
     </ModuleBoundary>,
   );
 }

@@ -7,7 +7,10 @@ them through the folder like songs and playlists.
 
 - **Sidebar:** the Slides tab (search, + New, double-click to edit)
 - **Playlist item:** `{ "type": "slides", "file": "Welcome.json" }`
-- **Item actions:** Edit. **Right-click:** Show, Edit, Add to playlist, Delete…
+- **Item actions:** Edit. **Right-click** in the list: Show, Edit, Add to
+  playlist, Delete… (the only place a whole presentation is deleted).
+- **Right-click a slide** in the centre: Show, Edit this slide, Duplicate
+  slide, Delete slide… (`slideMenu` in `actions.ts`; saves straight away)
 - **Edited copies of songs** (`editSongLook` in `songs/actions.tsx`): Edit on
   a `.pro` song, or "Change the look…" in a `.txt` song's words editor, turns
   the song into a presentation with the same slides, text boxes, fonts and

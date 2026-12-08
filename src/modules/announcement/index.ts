@@ -7,7 +7,7 @@ import type { PlaylistItem } from '../../../shared/types';
 import { defineContentType, type Cue } from '../../core/module';
 import { textSlide } from '../../lib/layout';
 import { AnnouncementEditor } from './AnnouncementEditor';
-import { AnnouncementActions } from './AnnouncementActions';
+import { AnnouncementActions, openAnnouncementEditor } from './AnnouncementActions';
 
 /**
  * What is saved in the playlist file. Everything the module needs lives in the
@@ -50,4 +50,6 @@ export default defineContentType<AnnouncementItem>({
   create: () => ({ type: 'announcement', title: '', text: '' }),
   Editor: AnnouncementEditor,
   ItemActions: AnnouncementActions,
+  cueMenu: (item, _cue, { ctx, actions, inPlaylist }) =>
+    inPlaylist && item.id ? [{ label: 'Edit', onClick: () => openAnnouncementEditor(item, ctx, actions) }] : [],
 });

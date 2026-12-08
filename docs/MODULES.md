@@ -81,6 +81,7 @@ All types are in [`src/core/module.ts`](../src/core/module.ts), with comments.
 | `create()` | no | Puts your module in the playlist's **+ Add** menu. Returns a new item. |
 | `Editor` | no | A dialog for creating and editing an item. Used after `create()`, and you can open it from `ItemActions`. |
 | `ItemActions` | no | Buttons next to the item's title in the centre (for example **Edit**). |
+| `cueMenu(item, cue, { ctx, actions, inPlaylist })` | no | Extra lines for the right-click menu of one slide in the centre (the core puts **Show** first), e.g. "Edit this slide". |
 | `library` | no | A browsable list in the sidebar (`place: 'sidebar'`, like Songs) or the bottom bar (`'bottom'`, like Media). |
 
 ### Cues
